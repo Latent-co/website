@@ -31,7 +31,7 @@ export default function PrivacyPolicy() {
           Latent Privacy Policy
         </h1>
         <p className="mt-4 text-sm uppercase tracking-[0.14em] text-paper-faint">
-          Effective Date: November 18, 2026
+          Effective Date: November 27, 2026
         </p>
 
         <p>
@@ -41,6 +41,12 @@ export default function PrivacyPolicy() {
           use, disclose, and protect information when you use our mobile
           application, website, and related services (collectively, the
           &ldquo;Platform&rdquo;).
+        </p>
+        <p>
+          Latent is operated by Weaive, Inc., doing business as Latent, 501
+          Folsom St, Floor 1, San Francisco, CA 94105, United States. Weaive,
+          Inc. is responsible for your personal information under this Privacy
+          Policy.
         </p>
         <p>
           By using the Platform, you consent to the practices described in this
@@ -513,17 +519,63 @@ export default function PrivacyPolicy() {
 
         <h2>11. International Users</h2>
         <p>
-          Latent may process and store information in countries other than the
-          country in which you live. By using the Platform, you understand that
-          your information may be transferred to and processed in jurisdictions
-          with different data-protection laws.
-        </p>
-        <p>
-          Where required by applicable law, we will take appropriate measures for
-          international data transfers.
+          Latent is based in the United States. When you use the Platform, your
+          information is processed and stored in the United States, including by
+          the service providers listed in Section 10. The data-protection laws of
+          the United States may differ from the laws where you live. We protect
+          your information as described in this Privacy Policy wherever it is
+          processed.
         </p>
 
-        <h2>12. Changes to This Privacy Policy</h2>
+        <h2>12. Users in the European Economic Area, United Kingdom, and Switzerland</h2>
+        <p>
+          If you live in the European Economic Area, the United Kingdom, or
+          Switzerland, the General Data Protection Regulation (GDPR) or a similar
+          law gives you the rights below. Weaive, Inc. is the controller of your
+          personal information.
+        </p>
+        <h3>a. Why we are allowed to use your information</h3>
+        <ul>
+          <li>
+            <strong>To provide the Platform you asked for</strong> (performance of
+            our contract with you): your account, focus sessions, posts, friends,
+            groups, and messages.
+          </li>
+          <li>
+            <strong>With your consent:</strong> camera, microphone, and contacts
+            access, push notifications, personalized ads, and anything else we
+            ask you to allow. You can withdraw consent at any time in the app or
+            your device settings. This does not affect anything we did before you
+            withdrew it.
+          </li>
+          <li>
+            <strong>For our legitimate interests:</strong> keeping the Platform
+            safe and secure, preventing abuse, reviewing reports, fixing bugs with
+            crash reports, and understanding how the Platform is used so we can
+            improve it. You can object to analytics at any time in the app at
+            Settings &gt; Privacy &gt; Share usage data.
+          </li>
+          <li>
+            <strong>To meet legal obligations:</strong> for example, responding to
+            lawful requests and reporting child sexual exploitation.
+          </li>
+        </ul>
+        <h3>b. Your rights</h3>
+        <p>
+          You have the rights listed in Section 8: to access, correct, delete, or
+          get a copy of your information, to restrict or object to how we use it,
+          and to withdraw consent. To use them, email{" "}
+          <a href="mailto:support@trylatent.co">support@trylatent.co</a>. We will
+          reply within one month. If a request is complex, we may need up to two
+          more months, and we will tell you if so.
+        </p>
+        <p>
+          You also have the right to complain to the data protection authority
+          in the country where you live or work. We would appreciate the chance
+          to address your concern first, so please contact us.
+        </p>
+
+        <h2>13. Changes to This Privacy Policy</h2>
         <p>
           We may update this Privacy Policy from time to time to reflect changes to
           our Platform, practices, or legal requirements.
@@ -538,7 +590,7 @@ export default function PrivacyPolicy() {
           extent permitted by applicable law.
         </p>
 
-        <h2>13. Contact Us</h2>
+        <h2>14. Contact Us</h2>
         <p>
           If you have questions about this Privacy Policy or Latent&rsquo;s privacy
           practices, please contact us at:
@@ -546,6 +598,10 @@ export default function PrivacyPolicy() {
         <p>
           <strong>Email:</strong>{" "}
           <a href="mailto:support@trylatent.co">support@trylatent.co</a>
+        </p>
+        <p>
+          <strong>Mail:</strong> Weaive, Inc. (Latent), 501 Folsom St, Floor 1,
+          San Francisco, CA 94105, United States
         </p>
       </article>
     </main>

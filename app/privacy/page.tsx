@@ -31,7 +31,7 @@ export default function PrivacyPolicy() {
           Latent Privacy Policy
         </h1>
         <p className="mt-4 text-sm uppercase tracking-[0.14em] text-paper-faint">
-          Effective Date: November 27, 2026
+          Effective Date: December 1, 2026
         </p>
 
         <p>
@@ -408,6 +408,29 @@ export default function PrivacyPolicy() {
           When you delete other content, such as a message you sent, we remove it
           from the Platform. Once any content is gone from the Platform, copies
           may remain in our backups for up to 30 days before they are erased.
+        </p>
+        <p>
+          When you delete your account, the words and GIFs you sent in
+          one-to-one chats, and other people&rsquo;s posts you shared there, can
+          stay in the chat for the person you sent them to. This includes your
+          chat with Latent. They are no longer linked to your account and are
+          not shown with your name or profile picture. Photos, videos, and clips
+          you sent in those chats, and your own posts you shared there, are
+          deleted with your account.
+        </p>
+        <p>
+          We delete all of the messages you sent in a chat instead if your
+          account was on hold or reported as possibly belonging to a child
+          under 13, if we had banned your account, if either of you had blocked
+          the other, or if the other person had an open report against you. A
+          message under an open report is also deleted from the chat; the copy
+          saved with the report is kept so we can finish reviewing it.
+        </p>
+        <p>
+          To ask us to delete messages you sent that stayed in someone
+          else&rsquo;s chat, email{" "}
+          <a href="mailto:support@trylatent.co">support@trylatent.co</a> and
+          tell us who you sent them to and what they said.
         </p>
 
         <p>

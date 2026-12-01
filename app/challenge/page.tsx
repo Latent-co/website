@@ -1,25 +1,25 @@
 import type { Metadata } from "next";
-import Leaderboard from "./Leaderboard";
+import Invites from "./Invites";
 
 export const metadata: Metadata = {
-  title: "Growth challenge leaderboard — Latent",
-  description: "Where you stand in the Latent growth challenge.",
-  // A contestant tool, not a page to be found: the board only opens with a contestant's username.
+  title: "Your invites — Latent",
+  description: "See how many people are on Latent because of you.",
+  // Shared by link, not a page to be found.
   robots: { index: false, follow: false },
 };
 
 /**
- * The growth challenge leaderboard (Nov 11 to Nov 18, 2026).
+ * Enter a Latent username, see how many people joined because of them: the ones who joined with
+ * their invite, and everyone who joined below those people. It was the growth challenge's
+ * leaderboard until December 2026, hence the URL, which people still share.
  *
- * Nothing shows until a contestant enters their Latent username (Eddie, 2026-11-10). Then the
- * board is every contestant's rank, points and pending points with no names, and their own row
- * marked. Everything comes from one call, `growth_challenge_view` in latent-frontend's
- * backend/supabase/migrations/20261111042000_growth_challenge_leaderboard.sql, which also
- * holds the scoring rule. The board refreshes there every 5 minutes.
+ * Everything comes from one signed-out call, `invite_reach_view` in the latent repo
+ * (backend/supabase/migrations/20261201213400_invite_reach_view.sql), which holds the counting
+ * rule, the limits, and the cap at 100 on every number.
  *
- * It wears the home page's look (leaderboard.css), not the rest of this Next app's.
+ * It wears the home page's look (invites.css), not the rest of this Next app's.
  */
-export default function LeaderboardPage() {
+export default function InvitesPage() {
   return (
     <div className="lb">
       <main className="lb-wrap">
@@ -29,7 +29,7 @@ export default function LeaderboardPage() {
             <img src="/home/assets/img/wordmark.png" alt="Latent." width={82} height={24} />
           </a>
         </header>
-        <Leaderboard />
+        <Invites />
       </main>
     </div>
   );

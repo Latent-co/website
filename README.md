@@ -11,6 +11,7 @@ DNS is on Cloudflare, proxied to Vercel.
 | `/` | **Static**, not React: `public/home/index.html` (laptops, tablets) or `public/home/mobile.html` (phones), picked by user agent in `next.config.mjs`. `?desktop=1` / `?mobile=1` force one. |
 | `/early-access` | `app/early-access/` — the waitlist survey, saving to the waitlist Supabase project as you answer. |
 | `/i/<code>` | `app/i/[code]/` — invite links from the app. |
+| `/challenge` | `app/challenge/` — enter a Latent username, see how many people joined because of them. `/leaderboard` redirects here. |
 | `/privacy`, `/terms` | `app/privacy/`, `app/terms/` |
 | `/.well-known/apple-app-site-association` | `public/.well-known/` — tells iOS to open invite links in the app. Served as JSON (`next.config.mjs`). |
 | `/ingest/*` | Proxy to PostHog (`next.config.mjs`), so ad blockers don't drop analytics. |
@@ -47,6 +48,7 @@ no autocapture, no session replay, and no person profile for anonymous visitors.
 | `landing_tray_used` | `tab` — the first time someone works the edit tray |
 | `early_access_step_viewed` | `step`, `step_key`, `waitlist_session_id` |
 | `early_access_completed` | `pillar`, `has_email`, `has_phone`, `utm_source`, `waitlist_session_id` |
+| `invites_lookup` | `found`, `reason` (null, not_found, rate_limited, busy, error), `source` (form, saved): every lookup on `/challenge` that was not canceled by editing the name. Never the username or the counts. |
 
 `waitlist_session_id` is the waitlist row's `session_id`, so a visitor can be joined to their
 answers in the waitlist database without the email ever going to PostHog.

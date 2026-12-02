@@ -7,7 +7,7 @@ import "./invites.css";
 
 // Every field always comes back. Each number is 0 to 100: the database stops counting at 100,
 // which means "100 or more".
-type Answer = { ok: boolean; reason: string; total: number; direct: number; below: number };
+type Answer = { ok: boolean; reason: "ok" | Exclude<Failure, "error">; total: number; direct: number; below: number };
 type Reach = Answer & { username: string };
 type Failure = "not_found" | "rate_limited" | "busy" | "error";
 
@@ -32,8 +32,8 @@ const store = {
   clear: () => { try { localStorage.removeItem(SAVED); } catch {} },
 };
 
-// How the database reads a typed name: "@Maya_K." is "maya_k".
-const handle = (typed: string) => typed.trim().toLowerCase().replace(/^@+/, "").replace(/\.+$/, "");
+// How the database reads a typed name: "@Maya_K." is "maya_k". It cuts at 100 characters first.
+const handle = (typed: string) => typed.slice(0, 100).trim().toLowerCase().replace(/^@+/, "").replace(/\.+$/, "");
 
 async function lookUp(username: string): Promise<Answer> {
   if (!supabase) throw new Error("not configured");
@@ -73,7 +73,9 @@ export default function Invites() {
     }
     // Forget the saved name only when it is the one nobody has, never because of a typo.
     if (reason === "not_found" && handle(name) === store.get()) store.clear();
-    setMessage(MESSAGES[reason as Failure] ?? MESSAGES.error);
+    // Only a reason this page knows; anything else (a new one, a stray key) is the general error.
+    setMessage(reason && Object.hasOwn(MESSAGES, reason) ? MESSAGES[reason as Failure] : MESSAGES.error);
+    if (source === "form") setFocusNext("box");
   }, []);
 
   // A returning visitor opens straight onto their numbers, unless they already started typing
@@ -100,6 +102,7 @@ export default function Invites() {
   // Any edit cancels a lookup in flight, even one started a moment before this render.
   function edit(value: string) {
     setInput(value);
+    setMessage(null);
     current.current++;
     setBusy(false);
   }

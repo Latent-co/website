@@ -1,0 +1,1 @@
+PR evidence for the trylatent.co/challenge invites page. Local fixtures only (invented qa_inv_* accounts); "before" is the live page with nothing submitted. Captured on c4b8ac3 (patch-identical to 49981b4), 2026-12-02, WebKit at 390 pt.

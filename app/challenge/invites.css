@@ -64,21 +64,26 @@
 
 /* ── the numbers ────────────────────────────────────── */
 .lb-board { padding-top: 36px; }
+.lb-board:focus { outline: none; }
+/* For screen readers only: the results screen's heading. */
+.inv-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* A 20-character handle is one unbreakable word in a monospace font. */
+.inv-card .lb-label { overflow-wrap: anywhere; }
 .inv-card { padding: 26px 24px 24px; border-radius: 20px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
 .inv-big { font-family: var(--serif); font-size: 76px; line-height: .95; letter-spacing: -.02em; color: var(--accent); overflow-wrap: anywhere; }
 .inv-empty { color: var(--text-2); font-size: 15px; }
 
 /* You, then who joined with your invite, then everyone below them. */
-.chain { list-style: none; padding: 0; margin-top: 22px !important; }
-.chain li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 14px; align-items: start; position: relative; padding-bottom: 18px; }
-.chain li:last-child { padding-bottom: 0; }
-.chain li::before { content: ""; position: absolute; left: 10px; top: 16px; bottom: -2px; width: 2px; background: var(--border); }
-.chain li:last-child::before { display: none; }
-.chain .dot { width: 12px; height: 12px; margin: 5px 0 0 5px; border-radius: 999px; background: var(--text-3); position: relative; z-index: 1; }
-.chain .n { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 26px; line-height: 1.1; color: var(--paper); }
-.chain .l { margin-top: 2px; color: var(--text-2); font-size: 15px; }
-.chain .you .dot { background: var(--accent); box-shadow: 0 0 0 4px rgba(232, 201, 95, .18); }
-.chain .you .l { margin-top: 0; color: var(--accent); font-size: 16px; font-weight: 600; }
+.lb .inv-chain { list-style: none; padding: 0; margin-top: 22px !important; }
+.lb .inv-chain li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 14px; align-items: start; position: relative; padding-bottom: 18px; }
+.lb .inv-chain li:last-child { padding-bottom: 0; }
+.lb .inv-chain li::before { content: ""; position: absolute; left: 10px; top: 16px; bottom: -2px; width: 2px; background: var(--border); }
+.lb .inv-chain li:last-child::before { display: none; }
+.lb .inv-chain .dot { width: 12px; height: 12px; margin: 5px 0 0 5px; border-radius: 999px; background: var(--text-3); position: relative; z-index: 1; }
+.lb .inv-chain .n { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 26px; line-height: 1.1; color: var(--paper); }
+.lb .inv-chain .l { margin-top: 2px; color: var(--text-2); font-size: 15px; }
+.lb .inv-chain .you .dot { background: var(--accent); box-shadow: 0 0 0 4px rgba(232, 201, 95, .18); }
+.lb .inv-chain .you .l { margin-top: 0; color: var(--accent); font-size: 16px; font-weight: 600; }
 
 .lb-how { margin-top: 12px; padding: 16px 20px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--border); color: var(--text-2); font-size: 15px; }
 .lb-how summary { cursor: pointer; color: var(--paper); font-weight: 600; }

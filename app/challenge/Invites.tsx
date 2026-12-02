@@ -5,14 +5,16 @@ import { supabase } from "@/lib/supabase";
 import { track } from "@/lib/analytics";
 import "./invites.css";
 
-// Each number is 0 to 100: the database stops counting at 100, which means "100 or more".
-type Reach = { ok: true; username: string; total: number; direct: number; below: number };
-type Miss = { ok: false; reason: "not_found" | "rate_limited" | "busy" };
+// Every field always comes back. Each number is 0 to 100: the database stops counting at 100,
+// which means "100 or more".
+type Answer = { ok: boolean; reason: string; total: number; direct: number; below: number };
+type Reach = Answer & { username: string };
+type Failure = "not_found" | "rate_limited" | "busy" | "error";
 
 const CAP = 100;
 const count = (n: number) => (n >= CAP ? `${CAP}+` : String(n));
 
-const MESSAGES: Record<Miss["reason"] | "error", string> = {
+const MESSAGES: Record<Failure, string> = {
   not_found: "No Latent account has that username.",
   rate_limited: "Too many lookups from this network. Try again in a little while.",
   busy: "Lots of people are checking right now. Try again in a moment.",
@@ -33,11 +35,11 @@ const store = {
 // How the database reads a typed name: "@Maya_K." is "maya_k".
 const handle = (typed: string) => typed.trim().toLowerCase().replace(/^@+/, "").replace(/\.+$/, "");
 
-async function lookUp(username: string): Promise<Reach | Miss> {
+async function lookUp(username: string): Promise<Answer> {
   if (!supabase) throw new Error("not configured");
   const { data, error } = await supabase.rpc("invite_reach_view", { p_username: username });
   if (error || !data) throw error ?? new Error("empty");
-  return data as Reach | Miss;
+  return data as Answer;
 }
 
 export default function Invites() {
@@ -47,6 +49,10 @@ export default function Invites() {
   const [busy, setBusy] = useState(false);
   // The lookup whose answer still matters. Moving it on makes any answer in flight a no-op.
   const current = useRef(0);
+  const box = useRef<HTMLInputElement>(null);
+  const results = useRef<HTMLElement>(null);
+  // Where keyboard focus goes after the screen changes; nothing on the first open.
+  const [focusNext, setFocusNext] = useState<"results" | "box" | null>(null);
 
   const open = useCallback(async (name: string, source: "form" | "saved") => {
     const id = ++current.current;
@@ -58,19 +64,25 @@ export default function Invites() {
     const reason = got === null ? "error" : got.ok ? null : got.reason;
     track("invites_lookup", { found: got?.ok ?? false, reason, source });
     if (got?.ok) {
-      store.set(got.username);
-      setReach(got);
+      // The handle as the database reads it; the answer carries numbers only.
+      const username = handle(name);
+      store.set(username);
+      setReach({ ...got, username });
+      if (source === "form") setFocusNext("results");
       return;
     }
     // Forget the saved name only when it is the one nobody has, never because of a typo.
     if (reason === "not_found" && handle(name) === store.get()) store.clear();
-    setMessage(MESSAGES[reason ?? "error"]);
+    setMessage(MESSAGES[reason as Failure] ?? MESSAGES.error);
   }, []);
 
-  // A returning visitor opens straight onto their numbers.
+  // A returning visitor opens straight onto their numbers, unless they already started typing
+  // while the page loaded: what they typed wins, and nothing replaces it.
   useEffect(() => {
+    const typed = box.current?.value ?? "";
     const saved = store.get();
-    if (saved) {
+    if (typed.trim()) setInput(typed);
+    else if (saved) {
       setInput(saved);
       open(saved, "saved");
     }
@@ -79,12 +91,17 @@ export default function Invites() {
     };
   }, [open]);
 
+  useEffect(() => {
+    if (focusNext === "results") results.current?.focus();
+    if (focusNext === "box") box.current?.focus();
+    if (focusNext) setFocusNext(null);
+  }, [focusNext, reach]);
+
+  // Any edit cancels a lookup in flight, even one started a moment before this render.
   function edit(value: string) {
     setInput(value);
-    if (busy) {
-      current.current++;
-      setBusy(false);
-    }
+    current.current++;
+    setBusy(false);
   }
 
   function submit(e: FormEvent) {
@@ -102,15 +119,16 @@ export default function Invites() {
           Enter your Latent username to see how many people are on Latent because of you.
         </p>
         <form onSubmit={submit} className="lb-form">
-          <label htmlFor="username" className="lb-label">
+          <label htmlFor="latent-handle" className="lb-label">
             Latent username
           </label>
           <input
-            id="username"
+            // Not "username", in the id or autocomplete: a password manager could fill in an email.
+            id="latent-handle"
+            ref={box}
             className="lb-input"
             value={input}
             onChange={(e) => edit(e.target.value)}
-            // Not "username": a password manager could fill in an email.
             autoComplete="off"
             autoCapitalize="none"
             autoCorrect="off"
@@ -133,7 +151,10 @@ export default function Invites() {
   const { username, total, direct, below } = reach;
 
   return (
-    <section className="lb-board">
+    <section className="lb-board" ref={results} tabIndex={-1} aria-labelledby="inv-heading">
+      <h1 id="inv-heading" className="inv-hidden">
+        Your invites
+      </h1>
       <div className="inv-card">
         <p className="lb-label">@{username}</p>
         <p className="inv-big">{count(total)}</p>
@@ -150,7 +171,7 @@ export default function Invites() {
             everyone they bring, shows up here.
           </p>
         ) : (
-          <ol className="chain">
+          <ol className="inv-chain">
             <li className="you">
               <span className="dot" />
               <p className="l">You</p>
@@ -192,6 +213,7 @@ export default function Invites() {
           store.clear();
           setReach(null);
           setInput("");
+          setFocusNext("box");
         }}
       >
         Not you? Use a different username

@@ -302,6 +302,14 @@ export default function PrivacyPolicy() {
             described in Section 1(i).
           </li>
           <li>
+            <strong>Invite counts:</strong> Anyone who enters your username on
+            trylatent.co/challenge can see how many people joined Latent with
+            your invite, and how many joined through those people at every
+            level. It doesn&rsquo;t show their names. To limit abuse, we keep
+            each lookup&rsquo;s network address and a record of the name entered
+            for a short time.
+          </li>
+          <li>
             <strong>Legal requirements:</strong> When reasonably necessary to
             comply with applicable law, legal process, court orders, or
             governmental requests, including reports of child sexual exploitation

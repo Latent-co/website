@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Wordmark from "@/components/ui/Wordmark";
 import GetLatent from "./GetLatent";
+import InviteHeading from "./InviteHeading";
 
 /**
  * A friend's invite: `trylatent.co/i/<CODE>`, the only thing the app's share message sends.
@@ -11,7 +12,8 @@ import GetLatent from "./GetLatent";
  * (LARPY) opens the app with nothing.
  * Without the app, Apple carries nothing through an install, so the one button copies this
  * link before opening the store and the person pastes it at the app's invite screen.
- * That button is the whole page, because a browser only lets a page copy on a tap.
+ * That button is the whole page, because a browser only lets a page copy on a tap. The
+ * heading names the friend who sent it once their code answers (`InviteHeading`).
  */
 type Props = { params: { code: string } };
 
@@ -48,11 +50,7 @@ export default function InvitePage({ params }: Props) {
   return (
     <main className="flex min-h-[100svh] flex-col items-center justify-between bg-ink px-6 pb-12 pt-16 text-center">
       <Wordmark size="text-3xl" />
-      <h1 className="font-kalix text-[44px] leading-[1.05] tracking-tight text-paper">
-        You&rsquo;re invited
-        <br />
-        to Latent
-      </h1>
+      <InviteHeading code={code} />
       <GetLatent code={code} />
     </main>
   );

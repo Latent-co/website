@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { track } from "@/lib/analytics";
+import { lookupFailure } from "@/lib/inviteLookupFailure";
 import { shownName } from "@/lib/inviterName";
 import { WAITLIST_CODE } from "@/lib/waitlistCode.mjs";
 
@@ -39,6 +40,21 @@ export default function InviteHeading({ code }: { code: string | null }) {
     const request = new AbortController();
     let timedOut = false;
     let left = false;
+    // Remembered, not read when the request fails: back from the App Store the page is visible
+    // again by the time the suspended request gives up.
+    let wasHidden = document.visibilityState === "hidden";
+    const hidden = () => {
+      if (document.visibilityState === "hidden") wasHidden = true;
+    };
+    const leaving = () => {
+      wasHidden = true;
+    };
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("pagehide", leaving);
+    const report = (status?: number) => {
+      const failure = lookupFailure({ status, timedOut, left, wasHidden });
+      if (failure) track("invite_page_name_failed", failure);
+    };
     const timer = setTimeout(() => {
       timedOut = true;
       request.abort();
@@ -55,9 +71,8 @@ export default function InviteHeading({ code }: { code: string | null }) {
     })
       .then((response) => {
         if (response.ok) return response.json();
-        // The server refused the request (a rotated key, a moved endpoint): broken, not just
-        // unnamed, so it is sent whatever the page is doing.
-        track("invite_page_name_failed", { reason: "http", status: response.status });
+        // The server refused the request (a rotated key, a moved endpoint).
+        report(response.status);
         return null;
       })
       .then((answer) => {
@@ -65,17 +80,18 @@ export default function InviteHeading({ code }: { code: string | null }) {
         if (name) setInviter(name);
       })
       // No answer at all (a dead host, the network, a hang past WAIT_MS, a body that is not
-      // JSON): the plain heading, and sent only while the page is on screen. Hidden, it is Get
-      // Latent leaving for the store, which cuts the request off; that is the page working, as
-      // is the page itself going away.
-      .catch(() => {
-        if (left || document.visibilityState !== "visible") return;
-        track("invite_page_name_failed", { reason: timedOut ? "timeout" : "no_answer" });
-      })
-      .finally(() => clearTimeout(timer));
+      // JSON): the plain heading, and sent only if the page stayed in view (`lookupFailure`).
+      .catch(() => report())
+      .finally(() => {
+        clearTimeout(timer);
+        document.removeEventListener("visibilitychange", hidden);
+        window.removeEventListener("pagehide", leaving);
+      });
     return () => {
       left = true;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("pagehide", leaving);
       request.abort();
     };
   }, [code]);

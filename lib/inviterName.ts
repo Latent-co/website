@@ -26,7 +26,6 @@ const SCRIPTS = [
   /^\p{Script=Thai}$/u,
   /^\p{Script=Lao}$/u,
   /^\p{Script=Khmer}$/u,
-  /^\p{Script=Myanmar}$/u,
   /^\p{Script=Georgian}$/u,
   /^\p{Script=Armenian}$/u,
 ];
@@ -39,6 +38,10 @@ const SHAPE = /^\p{L}\p{M}{0,2}(?:['\u2019-]?\p{L}\p{M}{0,2}){0,23}$/u;
 // Characters that draw nothing (variation selectors, joiners, Hangul fillers and the like):
 // they would hide content or a blank inside an otherwise good name.
 const INVISIBLE = /\p{Default_Ignorable_Code_Point}/u;
+
+// The one mark Latin names use: an ordinary accent (U+0300 to U+036F), not the strike-through and
+// slash overlays inside that block (U+0334 to U+0338). Any other script's marks must be its own.
+const LATIN_ACCENT = /^(?![\u0334-\u0338])[\u0300-\u036F]$/u;
 
 /** The name to show for the lookup's `inviter`, or null for the plain heading. */
 export function shownName(raw: unknown): string | null {
@@ -53,10 +56,17 @@ export function shownName(raw: unknown): string | null {
   const marks = chars.filter((c) => /\p{M}/u.test(c));
   const script = SCRIPTS.find((s) => letters.every((letter) => s.test(letter)));
   if (!script) return null;
-  // A mark belongs to its letters' script or to none (an accent): no Thai vowel on Latin.
-  if (!marks.every((m) => /\p{Script=Inherited}/u.test(m) || script.test(m))) return null;
-  // Never our own name, however it is dressed: accents, separators and case stripped.
+  const latin = script === SCRIPTS[0];
+  // A mark belongs to its letters' script (an ordinary accent, for Latin): no Thai vowel on
+  // Latin, no enclosing circle or strike-through on anything.
+  if (!marks.every((m) => (latin ? LATIN_ACCENT : script).test(m))) return null;
+  // What the name reads as with its accents, separators and case taken off.
   const skeleton = name.normalize("NFKD").replace(/[\p{M}'\u2019-]/gu, "").toLowerCase();
-  if (skeleton.includes("latent")) return null;
+  // A Latin name is plain a to z underneath. Letters with a built-in stroke or hook (\u0141,
+  // \u0167) do not come apart into a letter and an accent, and they are where the look-alikes
+  // live; their names keep the plain heading.
+  if (latin && !/^[a-z]+$/.test(skeleton)) return null;
+  // Never our own name, however it is dressed (a capital I reads as an l).
+  if (skeleton.replace(/i/g, "l").includes("latent")) return null;
   return name;
 }

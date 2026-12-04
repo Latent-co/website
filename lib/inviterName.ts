@@ -10,8 +10,8 @@
 
 const LATIN = /^\p{Script=Latin}$/u;
 const JAPANESE = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u30FC]$/u;
-// Composed syllables only: loose jamo (what a keyboard gives for "\u314B\u314B") run together into one
-// crammed cell or draw as bars.
+// Composed syllables only: loose jamo (single consonants or vowels, as typed for a laugh) run
+// together into one crammed cell or draw as bars.
 const KOREAN = /^[\uAC00-\uD7A3\p{Script=Han}]$/u;
 
 // A letter first, then letters with an apostrophe or hyphen only between them, 24 letters at

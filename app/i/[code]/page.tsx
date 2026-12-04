@@ -50,7 +50,8 @@ export default function InvitePage({ params }: Props) {
   return (
     <main className="flex min-h-[100svh] flex-col items-center justify-between bg-ink px-6 pb-12 pt-16 text-center">
       <Wordmark size="text-3xl" />
-      <InviteHeading code={code} />
+      {/* Keyed, so a different code never keeps the last one's name. */}
+      <InviteHeading key={code ?? ""} code={code} />
       <GetLatent code={code} />
     </main>
   );

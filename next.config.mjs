@@ -1,3 +1,5 @@
+import { WAITLIST_CODE } from "./lib/waitlistCode.mjs";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -60,10 +62,11 @@ const nextConfig = {
       // URLs now go to the invite page instead. Not the bare App Store link: the invite gate
       // is on, and someone who installs with no code is stranded at it. /i/KPCWC4 copies the
       // code before handing them to the store, so the app reads it back on first open.
-      // KPCWC4 is the code every waitlist email carried. Temporary (307) on purpose, and the
-      // survey page is left in app/early-access: deleting these two lines reopens it.
-      { source: "/early-access", destination: "/i/KPCWC4", permanent: false },
-      { source: "/waitlist", destination: "/i/KPCWC4", permanent: false },
+      // KPCWC4 (WAITLIST_CODE) is the code every waitlist email carried. Temporary (307) on
+      // purpose, and the survey page is left in app/early-access: deleting these two lines
+      // reopens it.
+      { source: "/early-access", destination: `/i/${WAITLIST_CODE}`, permanent: false },
+      { source: "/waitlist", destination: `/i/${WAITLIST_CODE}`, permanent: false },
       // The growth challenge leaderboard moved from /leaderboard to /challenge (2026-11).
       { source: "/leaderboard", destination: "/challenge", permanent: true },
     ];

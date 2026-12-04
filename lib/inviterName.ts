@@ -1,42 +1,62 @@
 // Which inviter name the invite page may show (app/i/[code]/InviteHeading.tsx).
 //
 // A display name is free text, capped only in length, and the page shows it large on our own
-// domain. Filtering out bad names is an arms race: stacked accents, blank letters, web
-// addresses, look-alike letters from another alphabet. So it admits only what plainly reads as
-// a first name, and anything else keeps the plain "You're invited" heading. Losing an
-// unusual name there costs nothing.
+// domain. Filtering out bad names is an arms race: stacked accents, blank or invisible letters,
+// web addresses, look-alike letters. So it admits only what plainly reads as a first name, and
+// anything else keeps the plain "You're invited" heading. Losing an unusual name there costs
+// nothing; showing a crafted one costs trust.
 
-// Letters of one writing system each. Japanese mixes three of them in ordinary names, so it is
-// one entry. A name whose letters span two entries ("Lаtent" with a Cyrillic а) is refused, which
-// is what stops a look-alike of a Latin word.
+// Letters of one writing system each. Japanese mixes three in ordinary names and Korean names
+// can carry Hanja, so each is one entry. A name whose letters span two entries ("Latent" with a
+// Cyrillic a in it) is refused. Latin leaves out the phonetic alphabets (IPA, small capitals,
+// Latin Extended-D), which no name needs and which hold look-alikes of plain letters.
 const SCRIPTS = [
-  /\p{Script=Latin}/u,
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]/u,
-  /\p{Script=Hangul}/u,
-  /\p{Script=Cyrillic}/u,
-  /\p{Script=Greek}/u,
-  /\p{Script=Arabic}/u,
-  /\p{Script=Hebrew}/u,
-  /\p{Script=Devanagari}/u,
-  /\p{Script=Thai}/u,
+  /^(?![\u0250-\u02AF\u1D00-\u1DBF\uA720-\uA7FF])\p{Script=Latin}$/u,
+  /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u30FC]$/u,
+  /^[\p{Script=Hangul}\p{Script=Han}]$/u,
+  /^\p{Script=Cyrillic}$/u,
+  /^\p{Script=Greek}$/u,
+  /^\p{Script=Arabic}$/u,
+  /^\p{Script=Hebrew}$/u,
+  /^\p{Script=Devanagari}$/u,
+  /^\p{Script=Bengali}$/u,
+  /^\p{Script=Tamil}$/u,
+  /^\p{Script=Telugu}$/u,
+  /^\p{Script=Gujarati}$/u,
+  /^\p{Script=Thai}$/u,
+  /^\p{Script=Lao}$/u,
+  /^\p{Script=Khmer}$/u,
+  /^\p{Script=Myanmar}$/u,
+  /^\p{Script=Georgian}$/u,
+  /^\p{Script=Armenian}$/u,
 ];
 
-// Letters that draw nothing (Hangul fillers), which would leave a blank where the name goes.
-const BLANK = /[ᅟᅠㅤﾠ]/u;
+// A letter first; at most two marks on any letter, so none stack into a tower; an apostrophe or
+// hyphen only between letters; 24 letters at most. No dot or space, so it never reads as an
+// address or a sentence.
+const SHAPE = /^\p{L}\p{M}{0,2}(?:['\u2019-]?\p{L}\p{M}{0,2}){0,23}$/u;
 
-// A letter first; at most two accent marks on any letter, so none stack into a tower; then
-// letters, apostrophes and hyphens; 24 in all. No dot or space, so it never reads as an address
-// or a sentence.
-const SHAPE = /^\p{L}\p{M}{0,2}(?:\p{L}\p{M}{0,2}|['’-]){0,23}$/u;
+// Characters that draw nothing (variation selectors, joiners, Hangul fillers and the like):
+// they would hide content or a blank inside an otherwise good name.
+const INVISIBLE = /\p{Default_Ignorable_Code_Point}/u;
 
 /** The name to show for the lookup's `inviter`, or null for the plain heading. */
 export function shownName(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
-  // Full-width and other compatibility forms fold into the plain letters first.
-  const name = raw.normalize("NFKC").trim();
-  if (!SHAPE.test(name) || BLANK.test(name)) return null;
-  const letters = Array.from(name.replace(/[\p{M}'’-]/gu, ""));
-  if (!SCRIPTS.some((script) => letters.every((letter) => script.test(letter)))) return null;
-  if (name.toLowerCase() === "latent") return null;
+  // Compatibility forms (full-width letters) fold into plain ones, and that makes an IME's
+  // full-width space a plain one: the server splits on ASCII spaces only, so the first word is
+  // taken here too.
+  const name = raw.normalize("NFKC").trim().split(/\s+/u)[0];
+  if (!SHAPE.test(name) || INVISIBLE.test(name)) return null;
+  const chars = Array.from(name);
+  const letters = chars.filter((c) => /\p{L}/u.test(c));
+  const marks = chars.filter((c) => /\p{M}/u.test(c));
+  const script = SCRIPTS.find((s) => letters.every((letter) => s.test(letter)));
+  if (!script) return null;
+  // A mark belongs to its letters' script or to none (an accent): no Thai vowel on Latin.
+  if (!marks.every((m) => /\p{Script=Inherited}/u.test(m) || script.test(m))) return null;
+  // Never our own name, however it is dressed: accents, separators and case stripped.
+  const skeleton = name.normalize("NFKD").replace(/[\p{M}'\u2019-]/gu, "").toLowerCase();
+  if (skeleton.includes("latent")) return null;
   return name;
 }

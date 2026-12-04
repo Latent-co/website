@@ -37,7 +37,12 @@ export default function InviteHeading({ code }: { code: string | null }) {
   useEffect(() => {
     if (!code || code === WAITLIST_CODE || !url || !anonKey) return;
     const request = new AbortController();
-    const timer = setTimeout(() => request.abort(), WAIT_MS);
+    let timedOut = false;
+    let left = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      request.abort();
+    }, WAIT_MS);
     fetch(`${url}/rest/v1/rpc/invite_code_valid`, {
       method: "POST",
       headers: {
@@ -50,20 +55,26 @@ export default function InviteHeading({ code }: { code: string | null }) {
     })
       .then((response) => {
         if (response.ok) return response.json();
-        // The server refused the request itself (a rotated key, a moved endpoint): broken, not
-        // just unnamed, so it is sent. Only this: a slow or cut-off request is also what Get
-        // Latent leaving for the store looks like, and that is the page working.
-        track("invite_page_name_failed", { status: response.status });
+        // The server refused the request (a rotated key, a moved endpoint): broken, not just
+        // unnamed, so it is sent whatever the page is doing.
+        track("invite_page_name_failed", { reason: "http", status: response.status });
         return null;
       })
       .then((answer) => {
         const name = answer?.ok === true ? shownName(answer.inviter) : null;
         if (name) setInviter(name);
       })
-      // A timeout, the page leaving, the network or a body that is not JSON: the plain heading.
-      .catch(() => {})
+      // No answer at all (a dead host, the network, a hang past WAIT_MS, a body that is not
+      // JSON): the plain heading, and sent only while the page is on screen. Hidden, it is Get
+      // Latent leaving for the store, which cuts the request off; that is the page working, as
+      // is the page itself going away.
+      .catch(() => {
+        if (left || document.visibilityState !== "visible") return;
+        track("invite_page_name_failed", { reason: timedOut ? "timeout" : "no_answer" });
+      })
       .finally(() => clearTimeout(timer));
     return () => {
+      left = true;
       clearTimeout(timer);
       request.abort();
     };

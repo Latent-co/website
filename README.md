@@ -47,7 +47,7 @@ no autocapture, no session replay, and no person profile for anonymous visitors.
 | `landing_tray_used` | `tab` — the first time someone works the edit tray |
 | `early_access_step_viewed` | `step`, `step_key`, `waitlist_session_id` |
 | `early_access_completed` | `pillar`, `has_email`, `has_phone`, `utm_source`, `waitlist_session_id` |
-| `invite_page_name_failed` | `status` — the invite page's inviter lookup got an HTTP error (a rotated key, a moved endpoint), so it showed "You're invited" without the name |
+| `invite_page_name_failed` | `reason` (`http` with `status`; `timeout`, `no_answer` while the page is on screen) — the invite page's inviter lookup failed, so it showed "You're invited" without the name |
 
 `waitlist_session_id` is the waitlist row's `session_id`, so a visitor can be joined to their
 answers in the waitlist database without the email ever going to PostHog.

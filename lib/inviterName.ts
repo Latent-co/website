@@ -1,47 +1,36 @@
 // Which inviter name the invite page may show (app/i/[code]/InviteHeading.tsx).
 //
 // A display name is free text, capped only in length, and the page shows it large on our own
-// domain. Filtering out bad names is an arms race: stacked accents, blank or invisible letters,
-// web addresses, look-alike letters. So it admits only what plainly reads as a first name, and
-// anything else keeps the plain "You're invited" heading. Losing an unusual name there costs
-// nothing; showing a crafted one costs trust.
+// domain. Every filter for "safe" names over all of Unicode kept losing to look-alike letters
+// and decorative marks, so the page shows a name only in the writing systems of the audience
+// it serves (English, Spanish, Korean) and that cannot fake Latin letters: Latin, Hangul
+// (with Hanja), and Japanese or Chinese. Anything else keeps the plain "You're invited"
+// heading (Eddie, 2026-12-03). Losing those names there costs nothing; showing a crafted one
+// costs trust.
 
-// Letters of one writing system each. Japanese mixes three in ordinary names and Korean names
-// can carry Hanja, so each is one entry. A name whose letters span two entries ("Latent" with a
-// Cyrillic a in it) is refused. Latin leaves out the phonetic alphabets (IPA, small capitals,
-// Latin Extended-D), which no name needs and which hold look-alikes of plain letters.
-const SCRIPTS = [
-  /^(?![\u0250-\u02AF\u1D00-\u1DBF\uA720-\uA7FF])\p{Script=Latin}$/u,
-  /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u30FC]$/u,
-  /^[\p{Script=Hangul}\p{Script=Han}]$/u,
-  /^\p{Script=Cyrillic}$/u,
-  /^\p{Script=Greek}$/u,
-  /^\p{Script=Arabic}$/u,
-  /^\p{Script=Hebrew}$/u,
-  /^\p{Script=Devanagari}$/u,
-  /^\p{Script=Bengali}$/u,
-  /^\p{Script=Tamil}$/u,
-  /^\p{Script=Telugu}$/u,
-  /^\p{Script=Gujarati}$/u,
-  /^\p{Script=Thai}$/u,
-  /^\p{Script=Lao}$/u,
-  /^\p{Script=Khmer}$/u,
-  /^\p{Script=Georgian}$/u,
-  /^\p{Script=Armenian}$/u,
-];
+const LATIN = /^\p{Script=Latin}$/u;
+const JAPANESE = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u30FC]$/u;
+const KOREAN = /^[\p{Script=Hangul}\p{Script=Han}]$/u;
 
-// A letter first; at most two marks on any letter, so none stack into a tower; an apostrophe or
-// hyphen only between letters; 24 letters at most. No dot or space, so it never reads as an
-// address or a sentence.
+// A letter first, then letters with an apostrophe or hyphen only between them, 24 letters at
+// most. No dot or space, so it never reads as an address or a sentence.
 const SHAPE = /^\p{L}\p{M}{0,2}(?:['\u2019-]?\p{L}\p{M}{0,2}){0,23}$/u;
 
-// Characters that draw nothing (variation selectors, joiners, Hangul fillers and the like):
-// they would hide content or a blank inside an otherwise good name.
+// Characters that draw nothing (variation selectors, joiners, Hangul fillers and the like).
 const INVISIBLE = /\p{Default_Ignorable_Code_Point}/u;
 
-// The one mark Latin names use: an ordinary accent (U+0300 to U+036F), not the strike-through and
-// slash overlays inside that block (U+0334 to U+0338). Any other script's marks must be its own.
-const LATIN_ACCENT = /^(?![\u0334-\u0338])[\u0300-\u036F]$/u;
+// The accents Latin names use, when no single letter carries them (most come composed): grave,
+// acute, circumflex, tilde, macron, breve, dot above, diaeresis, hook above, ring, double
+// acute, caron, horn, dot below, cedilla, ogonek. No underline, overline, strike-through or
+// enclosing mark. Hangul and Japanese names come composed, so they take none.
+const ACCENT = /^[\u0300-\u0304\u0306-\u030C\u031B\u0323\u0327\u0328]$/u;
+
+// Latin letters that do not come apart into a plain letter and an accent, read as the plain
+// letters they stand for, so their names still show and still meet the "Latent" check.
+const FOLD: Record<string, string> = {
+  "\u0111": "d", "\u00F0": "d", "\u00F8": "o", "\u0153": "oe", "\u00E6": "ae", "\u0131": "i",
+  "\u0142": "l", "\u00DF": "ss", "\u00FE": "th", "\u0127": "h", "\u0167": "t",
+};
 
 /** The name to show for the lookup's `inviter`, or null for the plain heading. */
 export function shownName(raw: unknown): string | null {
@@ -54,18 +43,17 @@ export function shownName(raw: unknown): string | null {
   const chars = Array.from(name);
   const letters = chars.filter((c) => /\p{L}/u.test(c));
   const marks = chars.filter((c) => /\p{M}/u.test(c));
-  const script = SCRIPTS.find((s) => letters.every((letter) => s.test(letter)));
-  if (!script) return null;
-  const latin = script === SCRIPTS[0];
-  // A mark belongs to its letters' script (an ordinary accent, for Latin): no Thai vowel on
-  // Latin, no enclosing circle or strike-through on anything.
-  if (!marks.every((m) => (latin ? LATIN_ACCENT : script).test(m))) return null;
-  // What the name reads as with its accents, separators and case taken off.
-  const skeleton = name.normalize("NFKD").replace(/[\p{M}'\u2019-]/gu, "").toLowerCase();
-  // A Latin name is plain a to z underneath. Letters with a built-in stroke or hook (\u0141,
-  // \u0167) do not come apart into a letter and an accent, and they are where the look-alikes
-  // live; their names keep the plain heading.
-  if (latin && !/^[a-z]+$/.test(skeleton)) return null;
+  if (letters.every((c) => JAPANESE.test(c)) || letters.every((c) => KOREAN.test(c))) {
+    return marks.length === 0 ? name : null;
+  }
+  if (!letters.every((c) => LATIN.test(c)) || !marks.every((m) => ACCENT.test(m))) return null;
+  // Underneath, a Latin name is plain a to z: letters with a built-in stroke or hook that the
+  // fold does not know (the phonetic alphabets, small capitals) are where look-alikes live.
+  const skeleton = Array.from(name.normalize("NFKD").toLowerCase())
+    .map((c) => FOLD[c] ?? c)
+    .join("")
+    .replace(/[\p{M}'\u2019-]/gu, "");
+  if (!/^[a-z]+$/.test(skeleton)) return null;
   // Never our own name, however it is dressed (a capital I reads as an l).
   if (skeleton.replace(/i/g, "l").includes("latent")) return null;
   return name;

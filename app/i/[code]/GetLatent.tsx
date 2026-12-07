@@ -39,11 +39,12 @@ export default function GetLatent({ code }: { code: string | null }) {
       >
         Get Latent
       </button>
-      {/* The app's invite screen is one big Paste button that reads this link back off the
-          clipboard. Say so here, because they leave for the store the moment they tap. */}
+      {/* The app reads this link back off the clipboard as its code screen opens, and iOS asks
+          first ("Allow Paste"). Say so here, because they leave for the store the moment they
+          tap, and a permission alert nobody expected is the one people decline. */}
       {code && (
         <p className="text-[15px] text-paper-dim">
-          Then open Latent and tap Paste.
+          We&rsquo;ll copy your invite. When Latent asks, tap Allow Paste.
         </p>
       )}
     </div>

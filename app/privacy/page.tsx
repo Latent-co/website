@@ -31,7 +31,7 @@ export default function PrivacyPolicy() {
           Latent Privacy Policy
         </h1>
         <p className="mt-4 text-sm uppercase tracking-[0.14em] text-paper-faint">
-          Effective Date: December 1, 2026
+          Effective Date: December 7, 2026
         </p>
 
         <p>
@@ -300,6 +300,14 @@ export default function PrivacyPolicy() {
             photo, when someone has your verified email or phone number in their
             contacts or you have friends in common, unless you turn this off as
             described in Section 1(i).
+          </li>
+          <li>
+            <strong>Invite counts:</strong> Anyone who enters your username on
+            trylatent.co/challenge can see how many people joined Latent with
+            your invite, and how many joined through those people at every
+            level. It doesn&rsquo;t show their names. To limit abuse, we keep
+            each lookup&rsquo;s network address and a record of the name entered
+            for a short time.
           </li>
           <li>
             <strong>Legal requirements:</strong> When reasonably necessary to

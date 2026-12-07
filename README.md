@@ -49,6 +49,7 @@ no autocapture, no session replay, and no person profile for anonymous visitors.
 | `early_access_step_viewed` | `step`, `step_key`, `waitlist_session_id` |
 | `early_access_completed` | `pillar`, `has_email`, `has_phone`, `utm_source`, `waitlist_session_id` |
 | `invites_lookup` | `found`, `reason` (null, not_found, rate_limited, busy, error), `source` (form, saved): every lookup on `/challenge` that was not canceled by editing the name. Never the username or the counts. |
+| `invite_page_name_failed` | `reason` (`http` with `status`; `timeout`, `no_answer` only if the page was never hidden while it waited) — the invite page's inviter lookup failed, so it showed "You're invited" without the name |
 
 `waitlist_session_id` is the waitlist row's `session_id`, so a visitor can be joined to their
 answers in the waitlist database without the email ever going to PostHog.

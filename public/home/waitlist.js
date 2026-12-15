@@ -35,6 +35,8 @@ const LOCAL = {
 // so the record still says which words each person agreed to.
 export const CONSENT_TEXT = "By adding your number, you agree to one text from Latent when Android launches. " +
   "Not required to join. Msg & data rates may apply. Reply STOP to opt out.";
+// Shown when the bot check has not finished yet; cleared by itself once it does.
+const PENDING = "Still checking this browser. Press Join Waitlist again in a moment.";
 
 // Country picker: region, calling code, whether a national number is written with a leading
 // trunk 0 that is dropped after the code (07700 900123 in the UK is +44 7700 900123), and how
@@ -81,14 +83,40 @@ export function parsePhone(picked, input) {
     e164 = "+" + country.code + national;
   }
   if (!/^\+[1-9][0-9]{7,14}$/.test(e164)) return null;
-  const region = regionOf(e164, picked);
+  let region = regionOf(e164, picked);
   if (region) {
     const country = COUNTRIES.find((c) => c.region === region);
+    // "+44 (0)7700 900123": the trunk 0 written after the code, as people often do.
+    if (country.trunk && e164.startsWith("+" + country.code + "0")) e164 = "+" + country.code + e164.slice(2 + country.code.length);
     if (!fits(country, e164.slice(1 + country.code.length))) return null;
     // North America: no area code starts with 0 or 1.
     if (country.code === "1" && !/^\+1[2-9]/.test(e164)) return null;
+    // +1 is shared with the Caribbean and the Pacific territories: their own countries, not ours.
+    if (country.code === "1" && NANP_ELSEWHERE.has(e164.slice(2, 5))) region = null;
   }
   return { e164, region: region ?? "ZZ" };
+}
+
+// +1 area codes that are not the US or Canada (Caribbean nations and US territories with their
+// own texting rules), so a number there is saved as an unlisted country.
+const NANP_ELSEWHERE = new Set(["242", "246", "264", "268", "284", "340", "345", "441", "473", "649", "658",
+  "664", "670", "671", "684", "721", "758", "767", "784", "787", "809", "829", "849", "868", "869", "876", "939"]);
+
+/** Waits for a Turnstile token. read() says where the check stands ({ token, error, challenge });
+ *  alive() says whether the form that asked is still on screen. Resolves the token, or null once
+ *  ms have passed with no challenge showing, the check errors, or the form is gone. A challenge a
+ *  person is answering extends the wait, never past maxMs. */
+export function waitForToken(read, ms, alive, poll = 1000, maxMs = 120000) {
+  const started = Date.now();
+  return new Promise((resolve) => {
+    const tick = () => {
+      const s = read();
+      if (s.token || s.error || !alive()) return resolve(s.token ?? null);
+      if (Date.now() - started < ms || (s.challenge && Date.now() - started < maxMs)) return setTimeout(tick, Math.min(poll, ms));
+      resolve(null);
+    };
+    tick();
+  });
 }
 
 /** Just the E.164 form, or null. */
@@ -165,7 +193,7 @@ function start() {
   const badges = [...document.querySelectorAll("[data-waitlist]")];
   const marked = new URL(location.href).searchParams.get("waitlist") === "android";
   const supported = typeof HTMLDialogElement === "function" && "showModal" in HTMLDialogElement.prototype &&
-    typeof AbortSignal?.timeout === "function";
+    typeof AbortSignal === "function" && typeof AbortSignal.timeout === "function";
   // Not launched here yet, or a browser too old for the pop-up: the badges stay hidden, and a
   // /android visitor simply lands on the home page with a clean address.
   if (!cfg.turnstile || !supported) {
@@ -183,7 +211,7 @@ function start() {
   // Each opening of the pop-up, and each rebuilt form, is a generation. Async work (a sign-up in
   // flight, Cloudflare's script, a token) that finishes after its generation is over is dropped.
   let gen = 0;
-  let widgetId = null, botToken = null, botError = false, challenge = false, tokenWaiters = [];
+  let widgetId = null, botToken = null, botError = false, challenge = false;
   let downOutside = false;
 
   function build() {
@@ -294,21 +322,22 @@ function start() {
   }
 
   /* Turnstile: rendered into the form; a token is single-use, so it is kept until a sign-up
-     spends it. A challenge the person has to answer never times out while it is on screen. */
-  function settleToken(token) {
-    botToken = token;
-    const waiting = tokenWaiters; tokenWaiters = [];
-    waiting.forEach((w) => w(token));
-  }
+     spends it. A challenge the person is answering extends the wait (waitForToken). */
+  function settleToken(token) { botToken = token; }
   function renderBotCheck() {
     const mine = gen;
-    botToken = null; botError = false; challenge = false; tokenWaiters = [];
+    botToken = null; botError = false; challenge = false;
     loadTurnstile().then(() => {
       if (mine !== gen || !dialog.open) return;   // a newer form, or the pop-up closed while loading
       if (widgetId !== null) { try { window.turnstile.remove(widgetId); } catch { /* already gone */ } }
       widgetId = window.turnstile.render("#wl-bot", {
         sitekey: cfg.turnstile, theme: "dark", size: "flexible", appearance: "interaction-only", action: "android_waitlist",
-        callback: (t) => { challenge = false; settleToken(t); },
+        callback: (t) => {
+          challenge = false; settleToken(t);
+          if (messages.form === PENDING) setMessage("form", "");   // the check caught up: nothing to wait for now
+        },
+        // A challenge left unanswered too long: it is over, the next press gets a fresh one.
+        "timeout-callback": () => { challenge = false; botError = true; },
         "expired-callback": () => { botToken = null; },
         "error-callback": () => { botError = true; challenge = false; settleToken(null); },
         "before-interactive-callback": () => { challenge = true; },
@@ -316,19 +345,7 @@ function start() {
       });
     }).catch(() => { if (mine === gen) { botError = true; settleToken(null); } });
   }
-  function tokenWithin(ms) {
-    if (botToken) return Promise.resolve(botToken);
-    if (botError) return Promise.resolve(null);
-    return new Promise((resolve) => {
-      tokenWaiters.push(resolve);
-      const tick = () => {
-        if (botToken || botError) return resolve(botToken);
-        if (challenge) return setTimeout(tick, 1000);   // a person is answering it
-        resolve(null);
-      };
-      setTimeout(tick, ms);
-    });
-  }
+  const tokenWithin = (ms, alive) => waitForToken(() => ({ token: botToken, error: botError, challenge }), ms, alive, 250);
 
   async function submit() {
     if (goButton.disabled) return;
@@ -360,12 +377,12 @@ function start() {
       if (freshCheck) renderBotCheck();   // a spent or broken token: the next try needs a new one
     };
 
-    const token = await tokenWithin(8000);
+    const token = await tokenWithin(8000, live);
     if (!live()) return;
     if (!token) {
       return botError
         ? fail("bot_check", null, "We couldn't check this browser. Try again, or try another browser.", true)
-        : fail("bot_check", null, "Still checking this browser. Press Join Waitlist again in a moment.", false);
+        : fail("bot_pending", null, PENDING, false);
     }
 
     let res, json = null;
@@ -412,6 +429,7 @@ function start() {
 
   function onClose() {
     gen++;
+    challenge = false;
     window.__lenis?.start();
     if (widgetId !== null) { try { window.turnstile.remove(widgetId); } catch { /* already gone */ } widgetId = null; }
     if (new URL(location.href).searchParams.has("waitlist")) history.replaceState(history.state, "", withoutMarker(location.href));

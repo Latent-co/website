@@ -414,13 +414,11 @@ function start() {
                      p_sms_consent: !!phone, p_bot_token: token };
     let answer;
     try {
-      // A correction ("Wrong email?") replaces the sign-up it came from; a code that no longer
-      // works (over 30 minutes, or used up) just signs the new address up.
-      if (fixCode) {
-        answer = await call("fix_android_waitlist", { p_fix: fixCode, ...signUp });
-        if (answer.status === 200 && answer.json?.reason === "expired") answer = null;
-      }
-      if (!answer) answer = await call("join_android_waitlist", signUp);
+      // A correction ("Wrong email?") replaces the sign-up it came from. The server treats a code
+      // that no longer works (over 30 minutes, or used up) as an ordinary sign-up.
+      answer = fixCode
+        ? await call("fix_android_waitlist", { p_fix: fixCode, ...signUp })
+        : await call("join_android_waitlist", signUp);
     } catch (e) {
       if (!live()) return;
       return fail(e?.name === "TimeoutError" ? "timeout" : "network", null, "Couldn't reach us. Check your connection and try again.", true);

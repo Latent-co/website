@@ -223,7 +223,8 @@ function start() {
   let widgetId = null;
   // Where the current form's bot check stands: "loading" (Cloudflare's script or the widget not
   // there yet), "live" (the widget is up; a token may or may not be in hand), "error" (the widget
-  // reported a failure; it retries itself) or "unavailable" (the script or the widget could not load).
+  // reported a failure; it retries itself, and may put up a challenge) or "unavailable" (the script
+  // or the widget could not load, or this browser is not supported).
   let bot = "loading";
   // The "Wrong email?" code from the last sign-up, while the form on screen is correcting it.
   let fixCode = null;
@@ -367,6 +368,7 @@ function start() {
         },
         // Without this Turnstile throws into the page on every failure (Cloudflare's docs).
         "error-callback": () => { if (mine === gen) bot = "error"; },
+        "unsupported-callback": () => { if (mine === gen) bot = "unavailable"; },
       });
     }).catch(() => { if (mine === gen) bot = "unavailable"; });
   }
@@ -376,9 +378,12 @@ function start() {
     catch { return null; }
   }
   const challengeShowing = () => (document.getElementById("wl-bot")?.offsetHeight ?? 0) > 0;
-  // A spent token cannot be used again: ask the same widget for a fresh one.
+  // A spent token cannot be used again: ask the same widget for a fresh one. Nothing to do while
+  // it loads, or in a browser Turnstile does not support.
   function freshToken() {
-    if (widgetId === null) return bot === "loading" ? undefined : renderBotCheck();
+    if (bot === "loading") return;
+    if (widgetId === null) return renderBotCheck();
+    if (bot === "unavailable") return;
     try { window.turnstile.reset(widgetId); bot = "live"; } catch { renderBotCheck(); }
   }
 
@@ -412,16 +417,23 @@ function start() {
       if (spent) freshToken();   // the token went with the request: the next try needs a new one
     };
 
+    // An error with a challenge on screen is Turnstile recovering by itself, not a failure. One
+    // with nothing on screen gets one fresh attempt of this press's own; a second error ends it.
+    let retried = false;
+    const failedNow = () => bot === "unavailable" || (bot === "error" && !challengeShowing());
     const token = await waitForToken(() => {
-      const s = { token: currentToken(), challenge: challengeShowing(), failed: bot === "error" || bot === "unavailable" };
-      // A challenge to answer: say so now, not when the wait gives up.
-      if (s.challenge && !s.token && messages.form !== ANSWER_NOW) setMessage("form", ANSWER_NOW);
+      const challenge = challengeShowing();
+      if (bot === "error" && !challenge && !retried) { retried = true; freshToken(); }
+      const s = { token: currentToken(), challenge, failed: failedNow() };
+      // A challenge to answer: say so now, not when the wait gives up, and only while it shows.
+      if (s.challenge && !s.token) { if (messages.form !== ANSWER_NOW) setMessage("form", ANSWER_NOW); }
+      else if (messages.form === ANSWER_NOW) setMessage("form", "");
       return s;
     }, 8000, live, 250);
     if (!live()) return;
     if (messages.form === ANSWER_NOW) setMessage("form", "");
     if (!token) {
-      if (bot === "error" || bot === "unavailable") {
+      if (failedNow()) {
         freshToken();   // a fresh attempt (or a fresh load) for the next press
         return fail("bot_check", null, CANT_CHECK, false);
       }

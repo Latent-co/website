@@ -201,7 +201,8 @@ function start() {
   const badges = [...document.querySelectorAll("[data-waitlist]")];
   const marked = new URL(location.href).searchParams.get("waitlist") === "android";
   const supported = typeof HTMLDialogElement === "function" && "showModal" in HTMLDialogElement.prototype &&
-    typeof AbortSignal === "function" && typeof AbortSignal.timeout === "function";
+    typeof AbortSignal === "function" && typeof AbortSignal.timeout === "function" &&
+    typeof crypto === "object" && typeof crypto.randomUUID === "function";
   // Not launched here yet, or a browser too old for the pop-up: the badges stay hidden, and a
   // /android visitor simply lands on the home page with a clean address.
   if (!cfg.turnstile || !supported) {
@@ -226,6 +227,9 @@ function start() {
   let bot = "loading";
   // The "Wrong email?" code from the last sign-up, while the form on screen is correcting it.
   let fixCode = null;
+  // This page load's own random id, sent with every sign-up: the server keeps a working code for
+  // the page that started a sign-up (a retry gets it back) and for nobody else.
+  const client = crypto.randomUUID();
   let downOutside = false;
 
   function build() {
@@ -437,7 +441,7 @@ function start() {
       return { status: res.status, json };
     };
     const signUp = { p_email: email, p_phone: phone?.e164 ?? null, p_country: phone?.region ?? null,
-                     p_sms_consent: !!phone, p_bot_token: token };
+                     p_sms_consent: !!phone, p_bot_token: token, p_client: client };
     let answer;
     try {
       // A correction ("Wrong email?") replaces the sign-up it came from. The server treats a code

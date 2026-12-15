@@ -9,6 +9,7 @@ DNS is on Cloudflare, proxied to Vercel.
 | Path | Source |
 |---|---|
 | `/` | **Static**, not React: `public/home/index.html` (laptops, tablets) or `public/home/mobile.html` (phones), picked by user agent in `next.config.mjs`. `?desktop=1` / `?mobile=1` force one. |
+| `/android` | A temporary redirect to `/?waitlist=android`: the home page with the Android waitlist pop-up open (the link to share). |
 | `/early-access` | `app/early-access/` — the waitlist survey, saving to the waitlist Supabase project as you answer. |
 | `/i/<code>` | `app/i/[code]/` — invite links from the app. |
 | `/privacy`, `/terms` | `app/privacy/`, `app/terms/` |
@@ -26,6 +27,16 @@ DNS is on Cloudflare, proxied to Vercel.
 - Both HTML files carry `<base href="/home/">`, so relative paths resolve while the URL stays `/`.
 
 Preview locally with `npm run dev` and open http://localhost:3000 (add `?mobile=1` for the phone page).
+
+**The Android waitlist** (`waitlist.js` + `waitlist.css`): the "Join Waitlist · Android · Coming Jan
+2027" badges beside the hero and closing App Store buttons open a pop-up that saves through the app
+project's `join_android_waitlist` (Latent-co/latent, `backend/waitlist/README.md` explains the
+backend and its confirmation email). It calls Supabase from the browser, never through this
+server, so the per-address limit sees each visitor's own address. The project URL and public anon
+key are in `waitlist.js` itself (`lib/androidWaitlist.test.mjs` checks it is the anon key), and so
+is the Cloudflare Turnstile site key: **while that key is empty the badges stay hidden in
+production.** On `localhost` it uses the local stack (`scripts/db up` in the app repo) and
+Turnstile's always-pass test key.
 A new asset goes in `public/home/assets/` and is referenced relatively (`assets/…`).
 
 **Quiet mode** swaps the scroll scenes for a plain page: the `reduce` class on `<html>`, set by a
@@ -47,6 +58,9 @@ no autocapture, no session replay, and no person profile for anonymous visitors.
 | `landing_tray_used` | `tab` — the first time someone works the edit tray |
 | `early_access_step_viewed` | `step`, `step_key`, `waitlist_session_id` |
 | `early_access_completed` | `pillar`, `has_email`, `has_phone`, `utm_source`, `waitlist_session_id` |
+| `android_waitlist_opened` | `placement` (hero, close, link) |
+| `android_waitlist_joined` | `placement`, `has_phone`. A repeat sign-up counts too: the answer never says which. |
+| `android_waitlist_failed` | `placement`, `reason` (`bot_check`, `rate_limited`, `invalid`, `http` with `status`, `timeout`, `network`) |
 | `invite_page_name_failed` | `reason` (`http` with `status`; `timeout`, `no_answer` only if the page was never hidden while it waited) — the invite page's inviter lookup failed, so it showed "You're invited" without the name |
 
 `waitlist_session_id` is the waitlist row's `session_id`, so a visitor can be joined to their

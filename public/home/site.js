@@ -201,7 +201,8 @@
   setInterval(schedule, 350);
   let rw = innerWidth;
   addEventListener("resize", () => {
-    if (Math.abs(innerWidth - rw) > 60) { location.reload(); return; }
+    // Never while the Android waitlist pop-up is open: a rotated iPad would lose what was typed.
+    if (Math.abs(innerWidth - rw) > 60 && !document.querySelector("dialog.wl[open]")) { location.reload(); return; }
     measure(); render(motion ? lastP : 1);
   });
 

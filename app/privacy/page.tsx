@@ -31,7 +31,7 @@ export default function PrivacyPolicy() {
           Latent Privacy Policy
         </h1>
         <p className="mt-4 text-sm uppercase tracking-[0.14em] text-paper-faint">
-          Effective Date: December 7, 2026
+          Effective Date: December 15, 2026
         </p>
 
         <p>
@@ -158,10 +158,25 @@ export default function PrivacyPolicy() {
           provide.
         </p>
         <p>
+          If you join the waitlist for Latent on Android on our website, we
+          collect your email address and, if you choose to give it, your phone
+          number and the country you pick for it. We send you one email
+          confirming that you joined, and we will email you when Latent for
+          Android launches. Every email has a link to unsubscribe. To stop the
+          form being abused, we keep the network address each sign-up came from
+          for one day, and we use Cloudflare Turnstile to check that a sign-up
+          comes from a person and not a bot. To do that, Cloudflare receives
+          information about your browser and device.
+        </p>
+        <p>
           If you give us your phone number, we use it to send you a text with an
-          invite when a spot opens. Message and data rates may apply. Reply STOP
-          to any text to stop receiving them, or HELP for help. Giving us your
-          number is optional and is not needed to use Latent.
+          invite when a spot opens. If you give it to us when you join the
+          Android waitlist, we use it to send you one text when Latent for
+          Android launches, if our text-messaging provider can send texts to
+          your country. We record when you agreed to this and the wording you
+          agreed to. Message and data rates may apply. Reply STOP to any text
+          to stop receiving them, or HELP for help. Giving us your number is
+          optional and is not needed to use Latent.
         </p>
         <p>
           We do not sell your phone number, and we do not share it, or your
@@ -536,6 +551,11 @@ export default function PrivacyPolicy() {
           <li>
             A text-messaging provider: delivering access texts to people on the
             waitlist
+          </li>
+          <li>An email provider: sending waitlist emails</li>
+          <li>
+            Cloudflare: checking that Android waitlist sign-ups come from
+            people (Turnstile)
           </li>
           <li>
             Advertising partners, such as Google, Meta, AppLovin, or TikTok, if

@@ -66,6 +66,10 @@ const nextConfig = {
       // the survey page is left in app/early-access: deleting these two lines reopens it.
       { source: "/early-access", destination: `/i/${WAITLIST_CODE}`, permanent: false },
       { source: "/waitlist", destination: `/i/${WAITLIST_CODE}`, permanent: false },
+      // trylatent.co/android, the shareable link to the Android waitlist: the home page with its
+      // pop-up open (public/home/waitlist.js reads the marker and clears it when the pop-up closes).
+      // Temporary on purpose: the page it points at changes when Android ships.
+      { source: "/android", destination: "/?waitlist=android", permanent: false },
       // The growth challenge leaderboard moved from /leaderboard to /challenge (2026-11).
       { source: "/leaderboard", destination: "/challenge", permanent: true },
     ];

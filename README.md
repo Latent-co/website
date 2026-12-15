@@ -59,8 +59,8 @@ no autocapture, no session replay, and no person profile for anonymous visitors.
 | `early_access_step_viewed` | `step`, `step_key`, `waitlist_session_id` |
 | `early_access_completed` | `pillar`, `has_email`, `has_phone`, `utm_source`, `waitlist_session_id` |
 | `android_waitlist_opened` | `placement` (hero, close, link) |
-| `android_waitlist_joined` | `placement`, `has_phone`. A repeat sign-up counts too: the answer never says which. |
-| `android_waitlist_failed` | `placement`, `reason` (`bot_check` the check failed, `bot_pending` not finished yet, `rate_limited`, `invalid`, `http` with `status`, `timeout`, `network`) |
+| `android_waitlist_joined` | `placement`, `has_phone`, `corrected` (a "Wrong email?" correction, which replaces the earlier sign-up). A repeat sign-up counts too: the answer never says which. |
+| `android_waitlist_failed` | `placement`, `reason` (`bot_check` no check could load, `bot_pending` not finished yet, `bot_unanswered` a challenge left unanswered, `rate_limited`, `invalid`, `http` with `status`, `timeout`, `network`) |
 | `invite_page_name_failed` | `reason` (`http` with `status`; `timeout`, `no_answer` only if the page was never hidden while it waited) — the invite page's inviter lookup failed, so it showed "You're invited" without the name |
 
 `waitlist_session_id` is the waitlist row's `session_id`, so a visitor can be joined to their

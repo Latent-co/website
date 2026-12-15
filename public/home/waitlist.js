@@ -35,8 +35,9 @@ const LOCAL = {
 // so the record still says which words each person agreed to.
 export const CONSENT_TEXT = "By adding your number, you agree to one text from Latent when Android launches. " +
   "Not required to join. Msg & data rates may apply. Reply STOP to opt out.";
-// Shown when the bot check has not finished yet; cleared by itself once it does.
+// Shown when the bot check has not finished yet; replaced by READY once it has.
 const PENDING = "Still checking this browser. Press Join Waitlist again in a moment.";
+const READY = "Ready. Press Join Waitlist.";
 
 // Country picker: region, calling code, whether a national number is written with a leading
 // trunk 0 that is dropped after the code (07700 900123 in the UK is +44 7700 900123), and how
@@ -97,21 +98,25 @@ export function parsePhone(picked, input) {
   return { e164, region: region ?? "ZZ" };
 }
 
-// +1 area codes that are not the US or Canada (Caribbean nations and US territories with their
-// own texting rules), so a number there is saved as an unlisted country.
-const NANP_ELSEWHERE = new Set(["242", "246", "264", "268", "284", "340", "345", "441", "473", "649", "658",
-  "664", "670", "671", "684", "721", "758", "767", "784", "787", "809", "829", "849", "868", "869", "876", "939"]);
+// +1 area codes of other countries (the independent Caribbean nations and the British overseas
+// territories, with their own texting rules), so a number there is saved as an unlisted country.
+// US territories (Puerto Rico, the US Virgin Islands, Guam, the Northern Marianas, American
+// Samoa) are on US carriers under US rules, so they stay US.
+const NANP_ELSEWHERE = new Set(["242", "246", "264", "268", "284", "345", "441", "473", "649", "658",
+  "664", "721", "758", "767", "784", "809", "829", "849", "868", "869", "876"]);
 
-/** Waits for a Turnstile token. read() says where the check stands ({ token, error, challenge });
- *  alive() says whether the form that asked is still on screen. Resolves the token, or null once
- *  ms have passed with no challenge showing, the check errors, or the form is gone. A challenge a
- *  person is answering extends the wait, never past maxMs. */
+/** Waits for a Turnstile token. read() says where the check stands ({ token, challenge }: the
+ *  current token, if any, and whether a challenge is on screen); alive() says whether the form
+ *  that asked is still there. Resolves the token, or null once ms have passed with no challenge
+ *  showing, or the form is gone. A challenge on screen extends the wait, never past maxMs.
+ *  Nothing here tracks errors: Turnstile retries and refreshes itself, so the only question is
+ *  whether it has a token right now. */
 export function waitForToken(read, ms, alive, poll = 1000, maxMs = 120000) {
   const started = Date.now();
   return new Promise((resolve) => {
     const tick = () => {
       const s = read();
-      if (s.token || s.error || !alive()) return resolve(s.token ?? null);
+      if (s.token || !alive()) return resolve(s.token || null);
       if (Date.now() - started < ms || (s.challenge && Date.now() - started < maxMs)) return setTimeout(tick, Math.min(poll, ms));
       resolve(null);
     };
@@ -211,7 +216,9 @@ function start() {
   // Each opening of the pop-up, and each rebuilt form, is a generation. Async work (a sign-up in
   // flight, Cloudflare's script, a token) that finishes after its generation is over is dropped.
   let gen = 0;
-  let widgetId = null, botToken = null, botError = false, challenge = false;
+  let widgetId = null;
+  // The "Wrong email?" code from the last sign-up, while the form on screen is correcting it.
+  let fixCode = null;
   let downOutside = false;
 
   function build() {
@@ -236,8 +243,9 @@ function start() {
     document.body.append(dialog);
   }
 
-  function showForm(values = {}) {
+  function showForm(values = {}, code = null) {
     gen++;
+    fixCode = code;
     messages.email = messages.phone = messages.form = "";
     const region = values.region ?? defaultRegion(navigator.languages);
     regionSelect = el("select", { class: "wl__cc", "aria-label": "Country" });
@@ -298,13 +306,14 @@ function start() {
     errorLine.hidden = !shown;
   }
 
-  function showDone(email, hadPhone, values) {
+  function showDone(email, hadPhone, values, code) {
     gen++;
     const sent = el("p", { class: "wl__sent" },
       icon([{ d: "M4 6h16v12H4z M4 7l8 6 8-6", fill: "none", stroke: "currentColor", "stroke-width": "1.8", "stroke-linejoin": "round" }]),
       el("span", {}, document.createTextNode("Confirmation on its way to"), el("b", { text: email })));
     const fix = el("button", { type: "button", class: "wl__link", text: "Wrong email?" });
-    fix.addEventListener("click", () => { showForm(values); emailInput.focus(); });
+    // The correction replaces this sign-up (fix_android_waitlist), using the code it answered.
+    fix.addEventListener("click", () => { showForm(values, code); emailInput.focus(); });
     const back = el("button", { type: "button", class: "wl__ghost", text: "Back to Latent" });
     back.addEventListener("click", () => dialog.close());
     body.replaceChildren(
@@ -321,31 +330,36 @@ function start() {
     back.focus();
   }
 
-  /* Turnstile: rendered into the form; a token is single-use, so it is kept until a sign-up
-     spends it. A challenge the person is answering extends the wait (waitForToken). */
-  function settleToken(token) { botToken = token; }
+  /* Turnstile: one widget per form. It keeps itself current (it refreshes an expired token, puts
+     up a fresh challenge after one times out, and retries after an error, all on its own), so
+     this code keeps no state about it: at the press it asks the widget for its token, and
+     whether a challenge is on screen is simply whether the widget is showing (interaction-only:
+     it takes up space only while a person has something to answer). */
   function renderBotCheck() {
     const mine = gen;
-    botToken = null; botError = false; challenge = false;
     loadTurnstile().then(() => {
       if (mine !== gen || !dialog.open) return;   // a newer form, or the pop-up closed while loading
       if (widgetId !== null) { try { window.turnstile.remove(widgetId); } catch { /* already gone */ } }
       widgetId = window.turnstile.render("#wl-bot", {
         sitekey: cfg.turnstile, theme: "dark", size: "flexible", appearance: "interaction-only", action: "android_waitlist",
-        callback: (t) => {
-          challenge = false; settleToken(t);
-          if (messages.form === PENDING) setMessage("form", "");   // the check caught up: nothing to wait for now
-        },
-        // A challenge left unanswered too long: it is over, the next press gets a fresh one.
-        "timeout-callback": () => { challenge = false; botError = true; },
-        "expired-callback": () => { botToken = null; },
-        "error-callback": () => { botError = true; challenge = false; settleToken(null); },
-        "before-interactive-callback": () => { challenge = true; },
-        "after-interactive-callback": () => { challenge = false; },
+        "refresh-expired": "auto", "refresh-timeout": "auto", retry: "auto",
+        // The check caught up after a press that had to wait: say so, so the empty form does not
+        // look as if it went through.
+        callback: () => { if (messages.form === PENDING) setMessage("form", READY); },
       });
-    }).catch(() => { if (mine === gen) { botError = true; settleToken(null); } });
+    }).catch(() => { /* no widget: the press says the browser could not be checked */ });
   }
-  const tokenWithin = (ms, alive) => waitForToken(() => ({ token: botToken, error: botError, challenge }), ms, alive, 250);
+  function currentToken() {
+    if (widgetId === null || !window.turnstile) return null;
+    try { return window.turnstile.isExpired(widgetId) ? null : (window.turnstile.getResponse(widgetId) || null); }
+    catch { return null; }
+  }
+  const challengeShowing = () => (document.getElementById("wl-bot")?.offsetHeight ?? 0) > 0;
+  // A spent token cannot be used again: ask the same widget for a fresh one.
+  function freshToken() {
+    if (widgetId === null) return renderBotCheck();
+    try { window.turnstile.reset(widgetId); } catch { renderBotCheck(); }
+  }
 
   async function submit() {
     if (goButton.disabled) return;
@@ -369,42 +383,53 @@ function start() {
     goButton.replaceChildren(el("span", { class: "spin", "aria-hidden": "true" }), el("span", { text: "Joining…" }));
     const values = { email, phone: phoneTyped, region: regionSelect.value };
     const live = () => mine === gen && dialog.open;
-    const fail = (reason, status, message, freshCheck) => {
+    const fail = (reason, status, message, spent) => {
       track("android_waitlist_failed", { placement, reason, status: status ?? null });
       goButton.disabled = false;
       goButton.textContent = "Join Waitlist";
       setMessage("form", message);
-      if (freshCheck) renderBotCheck();   // a spent or broken token: the next try needs a new one
+      if (spent) freshToken();   // the token went with the request: the next try needs a new one
     };
 
-    const token = await tokenWithin(8000, live);
+    const token = await waitForToken(() => ({ token: currentToken(), challenge: challengeShowing() }), 8000, live, 250);
     if (!live()) return;
     if (!token) {
-      return botError
-        ? fail("bot_check", null, "We couldn't check this browser. Try again, or try another browser.", true)
-        : fail("bot_pending", null, PENDING, false);
+      if (widgetId === null) { renderBotCheck(); return fail("bot_check", null, "We couldn't check this browser. Try again, or try another browser.", false); }
+      if (challengeShowing()) return fail("bot_unanswered", null, "Answer the check above, then press Join Waitlist.", false);
+      return fail("bot_pending", null, PENDING, false);
     }
 
-    let res, json = null;
-    try {
-      res = await fetch(cfg.url + "/rest/v1/rpc/join_android_waitlist", {
+    const call = async (name, args) => {
+      const res = await fetch(cfg.url + "/rest/v1/rpc/" + name, {
         method: "POST",
         signal: AbortSignal.timeout(10000),
         headers: { apikey: cfg.key, Authorization: "Bearer " + cfg.key, "Content-Type": "application/json" },
-        body: JSON.stringify({ p_email: email, p_phone: phone?.e164 ?? null, p_country: phone?.region ?? null,
-                               p_sms_consent: !!phone, p_bot_token: token }),
+        body: JSON.stringify(args),
       });
+      let json = null;
       try { json = await res.json(); } catch { /* judged by status */ }
+      return { status: res.status, json };
+    };
+    const signUp = { p_email: email, p_phone: phone?.e164 ?? null, p_country: phone?.region ?? null,
+                     p_sms_consent: !!phone, p_bot_token: token };
+    let answer;
+    try {
+      // A correction ("Wrong email?") replaces the sign-up it came from; a code that no longer
+      // works (over 30 minutes, or used up) just signs the new address up.
+      if (fixCode) {
+        answer = await call("fix_android_waitlist", { p_fix: fixCode, ...signUp });
+        if (answer.status === 200 && answer.json?.reason === "expired") answer = null;
+      }
+      if (!answer) answer = await call("join_android_waitlist", signUp);
     } catch (e) {
       if (!live()) return;
       return fail(e?.name === "TimeoutError" ? "timeout" : "network", null, "Couldn't reach us. Check your connection and try again.", true);
     }
     if (!live()) return;
-    botToken = null;
-    const out = outcomeOf(res.status, json);
+    const out = outcomeOf(answer.status, answer.json);
     if (out.ok) {
-      track("android_waitlist_joined", { placement, has_phone: !!phone });
-      showDone(email, !!phone, values);
+      track("android_waitlist_joined", { placement, has_phone: !!phone, corrected: !!fixCode });
+      showDone(email, !!phone, values, typeof answer.json?.fix === "string" ? answer.json.fix : null);
       return;
     }
     if (out.reason === "rate_limited") return fail("rate_limited", null, "Lots of sign-ups from your network right now. Try again in a few minutes, or on mobile data.", true);
@@ -429,7 +454,7 @@ function start() {
 
   function onClose() {
     gen++;
-    challenge = false;
+    fixCode = null;
     window.__lenis?.start();
     if (widgetId !== null) { try { window.turnstile.remove(widgetId); } catch { /* already gone */ } widgetId = null; }
     if (new URL(location.href).searchParams.has("waitlist")) history.replaceState(history.state, "", withoutMarker(location.href));

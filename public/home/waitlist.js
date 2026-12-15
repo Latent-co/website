@@ -159,6 +159,7 @@ export function createBotCheck(deps) {
     const mine = () => !dead && attempt === a;
     deps.load().then(() => {
       if (!mine()) return;
+      if (!deps.api()) return fail(a, false);   // loaded something else (a portal's page): try again later
       a.status = "live";   // before render: its error-callback may report a failure at any time after
       a.heardAt = deps.now();
       let id;
@@ -166,8 +167,11 @@ export function createBotCheck(deps) {
         sitekey: deps.sitekey, theme: "dark", size: "flexible", appearance: "interaction-only", action: "android_waitlist",
         "refresh-expired": "auto", "refresh-timeout": "auto", retry: "never",
         callback: () => {
-          if (!mine()) return;
-          a.status = "live";   // a token after all: the retry due finds it live and stands down a.heardAt = deps.now(); retriesUsed = 0;
+          // A check found impossible stays so; any other gets its token (a retry due stands down).
+          if (!mine() || a.status === "unavailable") return;
+          a.status = "live";
+          a.heardAt = deps.now();
+          retriesUsed = 0;
           deps.onReady();
         },
         // Without this Turnstile throws into the page on every failure; returning true tells it
@@ -186,6 +190,8 @@ export function createBotCheck(deps) {
           return true;
         },
         "before-interactive-callback": () => { if (mine()) { a.heardAt = deps.now(); deps.onAsk(); } },
+        // refresh-expired fetches a new token itself; that is the check at work, not silence.
+        "expired-callback": () => { if (mine()) a.heardAt = deps.now(); },
         "unsupported-callback": () => { if (mine()) fail(a, true); },
       }); } catch { return fail(a, true); }   // a setup no retry gets past
       if (id == null) return fail(a, false);   // no widget: the next press tries again
@@ -298,16 +304,26 @@ const icon = (paths, cls) => {
 let turnstileLoad = null;   // one load of Cloudflare's script per page, however often it is asked for
 function loadTurnstile() {
   if (window.turnstile) return Promise.resolve();
-  turnstileLoad ??= new Promise((resolve, reject) => {
-    const s = el("script", { src: "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit", async: true });
+  if (turnstileLoad) return turnstileLoad;
+  const s = el("script", { src: "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit", async: true });
+  const load = new Promise((resolve, reject) => {
+    // Ends this load. Only this load's own outcome may forget it: a newer one may have started.
+    const end = (ok) => {
+      clearTimeout(timer);
+      s.onload = s.onerror = null;
+      if (!ok && turnstileLoad === load) turnstileLoad = null;
+      if (ok) resolve(); else reject(new Error("turnstile"));
+    };
     // A request that never finishes (a captive portal, a proxy holding it open) must not keep
     // every check loading for the life of the page: give up on it, so the next press loads again.
-    const timer = setTimeout(() => { turnstileLoad = null; s.remove(); reject(new Error("turnstile timeout")); }, 15000);
-    s.onload = () => { clearTimeout(timer); resolve(); };
-    s.onerror = () => { clearTimeout(timer); turnstileLoad = null; reject(new Error("turnstile")); };
-    document.head.append(s);
+    const timer = setTimeout(() => { end(false); s.remove(); }, 15000);
+    // A portal can answer with a page of its own: loaded, but no Turnstile.
+    s.onload = () => end(!!window.turnstile);
+    s.onerror = () => end(false);
   });
-  return turnstileLoad;
+  turnstileLoad = load;
+  document.head.append(s);
+  return load;
 }
 
 function start() {

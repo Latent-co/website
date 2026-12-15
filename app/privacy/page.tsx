@@ -160,13 +160,14 @@ export default function PrivacyPolicy() {
         <p>
           If you join the waitlist for Latent on Android on our website, we
           collect your email address and, if you choose to give it, your phone
-          number and the country you pick for it. We send you one email
-          confirming that you joined, and we will email you when Latent for
-          Android launches. Every email has a link to unsubscribe. To stop the
-          form being abused, we keep the network address each sign-up came from
-          for one day, and we use Cloudflare Turnstile to check that a sign-up
-          comes from a person and not a bot. To do that, Cloudflare receives
-          information about your browser and device.
+          number and its country. We send you an email confirming that you
+          joined (and once more if you sign up again a day or more later), and
+          we will email you when Latent for Android launches. Every email has a
+          link to unsubscribe. To stop the form being abused, we keep the
+          network address each sign-up came from for one day. When you open the
+          waitlist form, Cloudflare Turnstile checks that you are a person and
+          not a bot; to do that, Cloudflare receives information about your
+          browser and device, whether or not you go on to join.
         </p>
         <p>
           If you give us your phone number, we use it to send you a text with an
@@ -271,6 +272,10 @@ export default function PrivacyPolicy() {
           <li>
             Text you an invite when a spot opens, if you joined the waitlist with
             your phone number
+          </li>
+          <li>
+            Email you, and text you if you gave your number, when Latent for
+            Android launches, if you joined the Android waitlist
           </li>
           <li>Process subscriptions and payments</li>
           <li>
@@ -550,7 +555,7 @@ export default function PrivacyPolicy() {
           <li>Google Firebase: confirming a phone number you add</li>
           <li>
             A text-messaging provider: delivering access texts to people on the
-            waitlist
+            waitlist, and the Android launch text
           </li>
           <li>An email provider: sending waitlist emails</li>
           <li>

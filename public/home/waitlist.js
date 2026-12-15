@@ -30,45 +30,69 @@ const LOCAL = {
   turnstile: "1x00000000000000000000AA",
 };
 
-export const CONSENT_VERSION = "android-launch-2026-12";
+// The approved wording. The database records it as 'android-launch-2026-12'
+// (join_android_waitlist, Latent-co/latent): changing this text needs a new label there too,
+// so the record still says which words each person agreed to.
 export const CONSENT_TEXT = "By adding your number, you agree to one text from Latent when Android launches. " +
   "Not required to join. Msg & data rates may apply. Reply STOP to opt out.";
 
-// Country picker: region, calling code, and whether a national number is written with a
-// leading trunk 0 that is dropped after the code (07700 900123 in the UK is +44 7700 900123).
-// Italy keeps its leading 0, so it is not here as a trunk country. Any other country is reached
-// by typing the full number with its +.
+// Country picker: region, calling code, whether a national number is written with a leading
+// trunk 0 that is dropped after the code (07700 900123 in the UK is +44 7700 900123), and how
+// many digits a national number has. Italy keeps its leading 0, so it is not a trunk country.
+// Any other country is reached by typing the full number with its +.
 export const COUNTRIES = [
-  ["US", "1", false], ["CA", "1", false], ["GB", "44", true], ["AU", "61", true],
-  ["IN", "91", true], ["KR", "82", true], ["MX", "52", false], ["ES", "34", false],
-  ["DE", "49", true], ["FR", "33", true], ["IT", "39", false], ["NL", "31", true],
-  ["BR", "55", true], ["PH", "63", true], ["NG", "234", true], ["JP", "81", true],
-  ["SG", "65", false], ["CO", "57", false],
-].map(([region, code, trunk]) => ({ region, code, trunk }));
+  ["US", "1", false, 10, 10], ["CA", "1", false, 10, 10], ["GB", "44", true, 9, 10], ["AU", "61", true, 9, 9],
+  ["IN", "91", true, 10, 10], ["KR", "82", true, 8, 10], ["MX", "52", false, 10, 10], ["ES", "34", false, 9, 9],
+  ["DE", "49", true, 6, 12], ["FR", "33", true, 9, 9], ["IT", "39", false, 6, 11], ["NL", "31", true, 9, 9],
+  ["BR", "55", true, 10, 11], ["PH", "63", true, 8, 10], ["NG", "234", true, 8, 10], ["JP", "81", true, 9, 10],
+  ["SG", "65", false, 8, 8], ["CO", "57", false, 10, 10],
+].map(([region, code, trunk, min, max]) => ({ region, code, trunk, min, max }));
 
-/** A typed number as E.164 (+ and 8–15 digits), or null if it cannot be one. */
-export function toE164(region, input) {
+const fits = (country, national) => national.length >= country.min && national.length <= country.max;
+
+/** The listed country an E.164 number belongs to: the picked one when its code matches, else the
+ *  first listed country with that code (the US for +1), else null. */
+export function regionOf(e164, picked) {
+  const chosen = COUNTRIES.find((c) => c.region === picked);
+  if (chosen && e164.startsWith("+" + chosen.code)) return chosen.region;
+  const byCode = [...COUNTRIES].sort((a, b) => b.code.length - a.code.length).find((c) => e164.startsWith("+" + c.code));
+  return byCode ? byCode.region : null;
+}
+
+/** A typed number as { e164, region } (region "ZZ", unknown, for a country we do not list), or
+ *  null if it cannot be a real number. */
+export function parsePhone(picked, input) {
   const raw = String(input ?? "").trim();
   if (!raw) return null;
-  const digitsOnly = raw.replace(/[\s().\- ]/g, "");
+  const typed = raw.replace(/[\s().\- ]/g, "");
   let e164;
-  if (digitsOnly.startsWith("+")) {
-    e164 = "+" + digitsOnly.slice(1);                      // typed (or autofilled) in full
-  } else if (digitsOnly.startsWith("00")) {
-    e164 = "+" + digitsOnly.slice(2);                      // the international prefix
-  } else {
-    const country = COUNTRIES.find((c) => c.region === region);
-    if (!country) return null;
-    let national = digitsOnly;
+  if (typed.startsWith("+")) e164 = "+" + typed.slice(1);              // typed (or autofilled) in full
+  else if (typed.startsWith("00")) e164 = "+" + typed.slice(2);        // the international prefix
+  else {
+    const country = COUNTRIES.find((c) => c.region === picked);
+    if (!country || !/^[0-9]+$/.test(typed)) return null;
+    let national = typed;
     if (country.trunk && national.startsWith("0")) national = national.slice(1);
     if (country.code === "1" && national.length === 11 && national.startsWith("1")) national = national.slice(1);
+    // The country code typed without its +: "44 7700 900123" with GB picked.
+    if (!fits(country, national) && national.startsWith(country.code) && fits(country, national.slice(country.code.length))) {
+      national = national.slice(country.code.length);
+    }
     e164 = "+" + country.code + national;
   }
   if (!/^\+[1-9][0-9]{7,14}$/.test(e164)) return null;
-  // North America: exactly ten digits after the 1, and no area code starting 0 or 1.
-  if (e164.startsWith("+1") && !/^\+1[2-9][0-9]{9}$/.test(e164)) return null;
-  return e164;
+  const region = regionOf(e164, picked);
+  if (region) {
+    const country = COUNTRIES.find((c) => c.region === region);
+    if (!fits(country, e164.slice(1 + country.code.length))) return null;
+    // North America: no area code starts with 0 or 1.
+    if (country.code === "1" && !/^\+1[2-9]/.test(e164)) return null;
+  }
+  return { e164, region: region ?? "ZZ" };
 }
+
+/** Just the E.164 form, or null. */
+export const toE164 = (picked, input) => parsePhone(picked, input)?.e164 ?? null;
 
 /** The region the picker starts on: the browser's own, when it is one we list. */
 export function defaultRegion(languages) {
@@ -99,6 +123,9 @@ export function outcomeOf(status, body) {
   return { ok: false, reason: "http", status };
 }
 
+/** Whether a pointer at (x, y) is outside a box. */
+export const outside = (rect, x, y) => x < rect.left || x > rect.right || y < rect.top || y > rect.bottom;
+
 /* ── the page ─────────────────────────────────────────────────────────────────────────── */
 
 const STILLS = ["chloe-12", "eddie-21", "krabbykai-06", "landon-03", "malcolm-24", "rosie-09"];
@@ -120,18 +147,44 @@ const icon = (paths, cls) => {
   return svg;
 };
 
+let turnstileLoad = null;   // one load of Cloudflare's script per page, however often it is asked for
+function loadTurnstile() {
+  if (window.turnstile) return Promise.resolve();
+  turnstileLoad ??= new Promise((resolve, reject) => {
+    const s = el("script", { src: "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit", async: true });
+    s.onload = () => resolve();
+    s.onerror = () => { turnstileLoad = null; reject(new Error("turnstile")); };
+    document.head.append(s);
+  });
+  return turnstileLoad;
+}
+
 function start() {
   const local = ["localhost", "127.0.0.1"].includes(location.hostname);
   const cfg = local ? LOCAL : PROD;
   const badges = [...document.querySelectorAll("[data-waitlist]")];
-  if (!cfg.turnstile) return;            // not launched here yet: the badges stay hidden
+  const marked = new URL(location.href).searchParams.get("waitlist") === "android";
+  const supported = typeof HTMLDialogElement === "function" && "showModal" in HTMLDialogElement.prototype &&
+    typeof AbortSignal?.timeout === "function";
+  // Not launched here yet, or a browser too old for the pop-up: the badges stay hidden, and a
+  // /android visitor simply lands on the home page with a clean address.
+  if (!cfg.turnstile || !supported) {
+    if (marked) history.replaceState(history.state, "", withoutMarker(location.href));
+    return;
+  }
   badges.forEach((b) => { b.hidden = false; });
 
   const track = (name, props) => { try { window.latentTrack?.(name, props); } catch { /* analytics never breaks the form */ } };
   const reduce = document.documentElement.classList.contains("reduce");
 
-  let dialog, form, emailInput, phoneInput, regionSelect, consentLine, errorLine, goButton, body, opener, placement;
-  let widgetId = null, botToken = null, tokenWaiters = [];
+  let dialog, body, opener, placement;
+  let emailInput, phoneInput, regionSelect, consentLine, errorLine, goButton, emailRow, phoneRow;
+  const messages = { email: "", phone: "", form: "" };
+  // Each opening of the pop-up, and each rebuilt form, is a generation. Async work (a sign-up in
+  // flight, Cloudflare's script, a token) that finishes after its generation is over is dropped.
+  let gen = 0;
+  let widgetId = null, botToken = null, botError = false, challenge = false, tokenWaiters = [];
+  let downOutside = false;
 
   function build() {
     const close = el("button", { type: "button", class: "wl__x", "aria-label": "Close" },
@@ -140,15 +193,24 @@ function start() {
     const strip = el("div", { class: "wl__strip", "aria-hidden": "true" });
     for (const n of STILLS) strip.append(el("i", { style: `background-image:url(assets/sessions/${n}.jpg)` }));
     body = el("div", { class: "wl__body" });
-    dialog = el("dialog", { class: "wl", "aria-labelledby": "wl-title" },
+    // data-lenis-prevent: the page's smooth scrolling is stopped while this is open, and a stopped
+    // Lenis swallows every wheel event except inside an element marked like this.
+    dialog = el("dialog", { class: "wl", "aria-labelledby": "wl-title", "data-lenis-prevent": true },
       el("span", { class: "wl__grab", "aria-hidden": "true" }), close, strip, body);
     dialog.addEventListener("close", onClose);
-    // A tap on the backdrop (the dialog element itself, outside the card) closes it.
-    dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
+    // Only a press and a release both outside the card close it: a text selection that ends past
+    // the card's edge, or a click on its own padding, must not throw away what was typed.
+    dialog.addEventListener("pointerdown", (e) => { downOutside = outside(dialog.getBoundingClientRect(), e.clientX, e.clientY); });
+    dialog.addEventListener("click", (e) => {
+      if (e.target === dialog && downOutside && outside(dialog.getBoundingClientRect(), e.clientX, e.clientY)) dialog.close();
+      downOutside = false;
+    });
     document.body.append(dialog);
   }
 
   function showForm(values = {}) {
+    gen++;
+    messages.email = messages.phone = messages.form = "";
     const region = values.region ?? defaultRegion(navigator.languages);
     regionSelect = el("select", { class: "wl__cc", "aria-label": "Country" });
     for (const c of COUNTRIES) {
@@ -163,9 +225,9 @@ function start() {
     consentLine = el("p", { class: "wl__consent", id: "wl-consent", text: CONSENT_TEXT, hidden: !phoneInput.value });
     errorLine = el("p", { class: "wl__err", id: "wl-err", role: "alert", hidden: true });
     goButton = el("button", { class: "wl__go", type: "submit", text: "Join Waitlist" });
-    const emailRow = el("label", { class: "wl__row" }, el("span", { text: "Email" }), emailInput);
-    const phoneRow = el("label", { class: "wl__row" }, el("span", { text: "Phone" }), regionSelect, phoneInput);
-    form = el("form", { method: "post", novalidate: true },
+    emailRow = el("label", { class: "wl__row" }, el("span", { text: "Email" }), emailInput);
+    phoneRow = el("label", { class: "wl__row" }, el("span", { text: "Phone" }), regionSelect, phoneInput);
+    const form = el("form", { method: "post", novalidate: true },
       el("div", {},
         el("h2", { id: "wl-title", tabindex: "-1" }, document.createTextNode("Latent for Android,"), el("br"), el("em", { text: "January 2027." })),
         el("p", { class: "wl__sub", text: "Join and we'll tell you the day it's out." })),
@@ -180,27 +242,36 @@ function start() {
       el("p", { class: "wl__fine" }, document.createTextNode("No spam. Only the Android launch. "), el("a", { href: "/privacy", text: "Privacy" })));
     body.replaceChildren(form);
 
+    // "Next" on the email field goes to the phone field. Enter would submit the form, and a phone
+    // added on a later sign-up of the same email is never saved.
+    emailInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); phoneInput.focus(); }
+    });
     phoneInput.addEventListener("input", () => { consentLine.hidden = !phoneInput.value.trim(); });
     emailInput.addEventListener("blur", () => {
-      const bad = emailInput.value.trim() && !looksLikeEmail(emailInput.value);
-      emailRow.classList.toggle("bad", !!bad);
-      showError(bad ? "That email doesn't look right." : "");
+      const bad = !!emailInput.value.trim() && !looksLikeEmail(emailInput.value);
+      setMessage("email", bad ? "That email doesn't look right." : "");
     });
     phoneInput.addEventListener("blur", () => {
-      const bad = phoneInput.value.trim() && !toE164(regionSelect.value, phoneInput.value);
-      phoneRow.classList.toggle("bad", !!bad);
-      showError(bad ? "Check the number, or leave it blank." : "");
+      const bad = !!phoneInput.value.trim() && !parsePhone(regionSelect.value, phoneInput.value);
+      setMessage("phone", bad ? "Check the number, or leave it blank." : "");
     });
-    form.addEventListener("submit", (e) => { e.preventDefault(); submit(emailRow, phoneRow); });
+    form.addEventListener("submit", (e) => { e.preventDefault(); submit(); });
     renderBotCheck();
   }
 
-  function showError(message) {
-    errorLine.textContent = message;
-    errorLine.hidden = !message;
+  // One line under the fields, one message per field: leaving one field never hides another's.
+  function setMessage(which, text) {
+    messages[which] = text;
+    emailRow.classList.toggle("bad", !!messages.email);
+    phoneRow.classList.toggle("bad", !!messages.phone);
+    const shown = messages.email || messages.phone || messages.form;
+    errorLine.textContent = shown;
+    errorLine.hidden = !shown;
   }
 
   function showDone(email, hadPhone, values) {
+    gen++;
     const sent = el("p", { class: "wl__sent" },
       icon([{ d: "M4 6h16v12H4z M4 7l8 6 8-6", fill: "none", stroke: "currentColor", "stroke-width": "1.8", "stroke-linejoin": "round" }]),
       el("span", {}, document.createTextNode("Confirmation on its way to"), el("b", { text: email })));
@@ -222,72 +293,80 @@ function start() {
     back.focus();
   }
 
-  /* Turnstile: loaded on first open, rendered into the form, its token kept until used. */
-  function loadTurnstile() {
-    if (window.turnstile) return Promise.resolve();
-    return new Promise((resolve, reject) => {
-      const s = el("script", { src: "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit", async: true });
-      s.onload = () => resolve();
-      s.onerror = () => reject(new Error("turnstile"));
-      document.head.append(s);
-    });
-  }
+  /* Turnstile: rendered into the form; a token is single-use, so it is kept until a sign-up
+     spends it. A challenge the person has to answer never times out while it is on screen. */
   function settleToken(token) {
     botToken = token;
     const waiting = tokenWaiters; tokenWaiters = [];
     waiting.forEach((w) => w(token));
   }
   function renderBotCheck() {
-    botToken = null;
+    const mine = gen;
+    botToken = null; botError = false; challenge = false; tokenWaiters = [];
     loadTurnstile().then(() => {
+      if (mine !== gen || !dialog.open) return;   // a newer form, or the pop-up closed while loading
       if (widgetId !== null) { try { window.turnstile.remove(widgetId); } catch { /* already gone */ } }
       widgetId = window.turnstile.render("#wl-bot", {
         sitekey: cfg.turnstile, theme: "dark", size: "flexible", appearance: "interaction-only", action: "android_waitlist",
-        callback: settleToken,
+        callback: (t) => { challenge = false; settleToken(t); },
         "expired-callback": () => { botToken = null; },
-        "error-callback": () => settleToken(null),
+        "error-callback": () => { botError = true; challenge = false; settleToken(null); },
+        "before-interactive-callback": () => { challenge = true; },
+        "after-interactive-callback": () => { challenge = false; },
       });
-    }).catch(() => settleToken(null));
+    }).catch(() => { if (mine === gen) { botError = true; settleToken(null); } });
   }
   function tokenWithin(ms) {
     if (botToken) return Promise.resolve(botToken);
+    if (botError) return Promise.resolve(null);
     return new Promise((resolve) => {
       tokenWaiters.push(resolve);
-      setTimeout(() => resolve(botToken), ms);
+      const tick = () => {
+        if (botToken || botError) return resolve(botToken);
+        if (challenge) return setTimeout(tick, 1000);   // a person is answering it
+        resolve(null);
+      };
+      setTimeout(tick, ms);
     });
   }
 
-  async function submit(emailRow, phoneRow) {
+  async function submit() {
     if (goButton.disabled) return;
+    const mine = gen;
     const email = emailInput.value.trim();
     const phoneTyped = phoneInput.value.trim();
-    const phone = phoneTyped ? toE164(regionSelect.value, phoneTyped) : null;
+    const phone = phoneTyped ? parsePhone(regionSelect.value, phoneTyped) : null;
+    setMessage("form", "");
     if (!looksLikeEmail(email)) {
-      emailRow.classList.add("bad");
-      showError(email ? "That email doesn't look right." : "Add your email to join.");
+      setMessage("email", email ? "That email doesn't look right." : "Add your email to join.");
       emailInput.focus();
       return;
     }
     if (phoneTyped && !phone) {
-      phoneRow.classList.add("bad");
-      showError("Check the number, or leave it blank.");
+      setMessage("phone", "Check the number, or leave it blank.");
       phoneInput.focus();
       return;
     }
-    showError("");
+    setMessage("email", ""); setMessage("phone", "");
     goButton.disabled = true;
     goButton.replaceChildren(el("span", { class: "spin", "aria-hidden": "true" }), el("span", { text: "Joining…" }));
     const values = { email, phone: phoneTyped, region: regionSelect.value };
-    const fail = (reason, status, message) => {
+    const live = () => mine === gen && dialog.open;
+    const fail = (reason, status, message, freshCheck) => {
       track("android_waitlist_failed", { placement, reason, status: status ?? null });
       goButton.disabled = false;
       goButton.textContent = "Join Waitlist";
-      showError(message);
-      renderBotCheck();   // a token is single-use; the next try gets a fresh one
+      setMessage("form", message);
+      if (freshCheck) renderBotCheck();   // a spent or broken token: the next try needs a new one
     };
 
     const token = await tokenWithin(8000);
-    if (!token) return fail("bot_check", null, "We couldn't check this browser. Try again, or try another browser.");
+    if (!live()) return;
+    if (!token) {
+      return botError
+        ? fail("bot_check", null, "We couldn't check this browser. Try again, or try another browser.", true)
+        : fail("bot_check", null, "Still checking this browser. Press Join Waitlist again in a moment.", false);
+    }
 
     let res, json = null;
     try {
@@ -295,13 +374,15 @@ function start() {
         method: "POST",
         signal: AbortSignal.timeout(10000),
         headers: { apikey: cfg.key, Authorization: "Bearer " + cfg.key, "Content-Type": "application/json" },
-        body: JSON.stringify({ p_email: email, p_phone: phone, p_country: phone ? regionSelect.value : null,
+        body: JSON.stringify({ p_email: email, p_phone: phone?.e164 ?? null, p_country: phone?.region ?? null,
                                p_sms_consent: !!phone, p_bot_token: token }),
       });
       try { json = await res.json(); } catch { /* judged by status */ }
     } catch (e) {
-      return fail(e?.name === "TimeoutError" ? "timeout" : "network", null, "Couldn't reach us. Check your connection and try again.");
+      if (!live()) return;
+      return fail(e?.name === "TimeoutError" ? "timeout" : "network", null, "Couldn't reach us. Check your connection and try again.", true);
     }
+    if (!live()) return;
     botToken = null;
     const out = outcomeOf(res.status, json);
     if (out.ok) {
@@ -309,9 +390,9 @@ function start() {
       showDone(email, !!phone, values);
       return;
     }
-    if (out.reason === "rate_limited") return fail("rate_limited", null, "Lots of sign-ups from your network right now. Try again in a few minutes, or on mobile data.");
-    if (out.reason === "invalid") return fail("invalid", null, "Something in the form doesn't look right. Check your email and number.");
-    return fail("http", out.status, "Something went wrong on our side. Try again in a moment.");
+    if (out.reason === "rate_limited") return fail("rate_limited", null, "Lots of sign-ups from your network right now. Try again in a few minutes, or on mobile data.", true);
+    if (out.reason === "invalid") return fail("invalid", null, "Something in the form doesn't look right. Check your email and number.", true);
+    return fail("http", out.status, "Something went wrong on our side. Try again in a moment.", true);
   }
 
   function open(where, from) {
@@ -319,10 +400,10 @@ function start() {
     if (dialog.open) return;
     placement = where;
     opener = from ?? null;
-    showForm();
-    window.__lenis?.stop();
     dialog.classList.toggle("wl--still", reduce);
-    dialog.showModal();
+    dialog.showModal();          // first: if it throws, the page's scrolling is left alone
+    window.__lenis?.stop();
+    showForm();
     // From a link: focus the title, so a phone keyboard does not jump up unasked.
     if (where === "link") dialog.querySelector("#wl-title").focus();
     else emailInput.focus();
@@ -330,14 +411,18 @@ function start() {
   }
 
   function onClose() {
+    gen++;
     window.__lenis?.start();
     if (widgetId !== null) { try { window.turnstile.remove(widgetId); } catch { /* already gone */ } widgetId = null; }
     if (new URL(location.href).searchParams.has("waitlist")) history.replaceState(history.state, "", withoutMarker(location.href));
     opener?.focus();
+    // The desktop page skips its width-change reload while the pop-up is open (site.js); let it
+    // catch up now. Not a "resize" event: that would re-run the hero's layout for nothing.
+    window.dispatchEvent(new Event("latent:waitlist-closed"));
   }
 
   badges.forEach((b) => b.addEventListener("click", () => open(b.dataset.waitlist, b)));
-  if (new URL(location.href).searchParams.get("waitlist") === "android") open("link");
+  if (marked) open("link");
 }
 
 if (typeof document !== "undefined") {

@@ -167,7 +167,8 @@ export function createBotCheck(deps) {
         sitekey: deps.sitekey, theme: "dark", size: "flexible", appearance: "interaction-only", action: "android_waitlist",
         "refresh-expired": "auto", "refresh-timeout": "auto", retry: "never",
         callback: () => {
-          // A check found impossible stays so; any other gets its token (a retry due stands down).
+          // A check found impossible stays so. Any other takes its token: a retry due stands down,
+          // and one that had given up recovers (onReady turns the failure line into READY).
           if (!mine() || a.status === "unavailable") return;
           a.status = "live";
           a.heardAt = deps.now();
@@ -311,12 +312,13 @@ function loadTurnstile() {
     const end = (ok) => {
       clearTimeout(timer);
       s.onload = s.onerror = null;
+      if (!ok) s.remove();   // the next load starts afresh rather than piling up failed tags
       if (!ok && turnstileLoad === load) turnstileLoad = null;
       if (ok) resolve(); else reject(new Error("turnstile"));
     };
     // A request that never finishes (a captive portal, a proxy holding it open) must not keep
     // every check loading for the life of the page: give up on it, so the next press loads again.
-    const timer = setTimeout(() => { end(false); s.remove(); }, 15000);
+    const timer = setTimeout(() => end(false), 15000);
     // A portal can answer with a page of its own: loaded, but no Turnstile.
     s.onload = () => end(!!window.turnstile);
     s.onerror = () => end(false);

@@ -35,8 +35,12 @@ const LOCAL = {
 // so the record still says which words each person agreed to.
 export const CONSENT_TEXT = "By adding your number, you agree to one text from Latent when Android launches. " +
   "Not required to join. Msg & data rates may apply. Reply STOP to opt out.";
-// Shown when the bot check has not finished yet; replaced by READY once it has.
+// The bot check's lines. After a press that could not go through, the widget's own success
+// replaces any of the last three with READY, so the form never says to wait for what is done.
+const ANSWER_NOW = "Answer the check above to finish joining.";
 const PENDING = "Still checking this browser. Press Join Waitlist again in a moment.";
+const ANSWER = "Answer the check above, then press Join Waitlist.";
+const CANT_CHECK = "We couldn't check this browser. Try again, or try another browser.";
 const READY = "Ready. Press Join Waitlist.";
 
 // Country picker: region, calling code, whether a national number is written with a leading
@@ -105,18 +109,17 @@ export function parsePhone(picked, input) {
 const NANP_ELSEWHERE = new Set(["242", "246", "264", "268", "284", "345", "441", "473", "649", "658",
   "664", "721", "758", "767", "784", "809", "829", "849", "868", "869", "876"]);
 
-/** Waits for a Turnstile token. read() says where the check stands ({ token, challenge }: the
- *  current token, if any, and whether a challenge is on screen); alive() says whether the form
- *  that asked is still there. Resolves the token, or null once ms have passed with no challenge
- *  showing, or the form is gone. A challenge on screen extends the wait, never past maxMs.
- *  Nothing here tracks errors: Turnstile retries and refreshes itself, so the only question is
- *  whether it has a token right now. */
+/** Waits for a Turnstile token. read() says where the check stands ({ token, challenge, failed }:
+ *  the current token, if any, whether a challenge is on screen, and whether no token is coming
+ *  (the check failed, or could not load)); alive() says whether the form that asked is still
+ *  there. Resolves the token, or null once ms have passed with no challenge showing, the check
+ *  has failed, or the form is gone. A challenge on screen extends the wait, never past maxMs. */
 export function waitForToken(read, ms, alive, poll = 1000, maxMs = 120000) {
   const started = Date.now();
   return new Promise((resolve) => {
     const tick = () => {
       const s = read();
-      if (s.token || !alive()) return resolve(s.token || null);
+      if (s.token || s.failed || !alive()) return resolve(s.token || null);
       if (Date.now() - started < ms || (s.challenge && Date.now() - started < maxMs)) return setTimeout(tick, Math.min(poll, ms));
       resolve(null);
     };
@@ -217,6 +220,10 @@ function start() {
   // flight, Cloudflare's script, a token) that finishes after its generation is over is dropped.
   let gen = 0;
   let widgetId = null;
+  // Where the current form's bot check stands: "loading" (Cloudflare's script or the widget not
+  // there yet), "live" (the widget is up; a token may or may not be in hand), "error" (the widget
+  // reported a failure; it retries itself) or "unavailable" (the script or the widget could not load).
+  let bot = "loading";
   // The "Wrong email?" code from the last sign-up, while the form on screen is correcting it.
   let fixCode = null;
   let downOutside = false;
@@ -304,6 +311,7 @@ function start() {
     const shown = messages.email || messages.phone || messages.form;
     errorLine.textContent = shown;
     errorLine.hidden = !shown;
+    errorLine.classList.toggle("ok", shown === READY);
   }
 
   function showDone(email, hadPhone, values, code) {
@@ -331,23 +339,32 @@ function start() {
   }
 
   /* Turnstile: one widget per form. It keeps itself current (it refreshes an expired token, puts
-     up a fresh challenge after one times out, and retries after an error, all on its own), so
-     this code keeps no state about it: at the press it asks the widget for its token, and
-     whether a challenge is on screen is simply whether the widget is showing (interaction-only:
-     it takes up space only while a person has something to answer). */
+     up a fresh challenge after one times out, and retries after an error, all on its own). At
+     the press this code asks the widget for its token; whether a challenge is on screen is
+     simply whether the widget is showing (interaction-only: it takes up space only while a
+     person has something to answer). A failure is invisible that way, so `bot` records it. */
   function renderBotCheck() {
     const mine = gen;
+    bot = "loading";
     loadTurnstile().then(() => {
       if (mine !== gen || !dialog.open) return;   // a newer form, or the pop-up closed while loading
       if (widgetId !== null) { try { window.turnstile.remove(widgetId); } catch { /* already gone */ } }
+      widgetId = null;   // so a render that throws reads as no widget
+      bot = "live";      // before render: its error-callback may report a failure at any time after
       widgetId = window.turnstile.render("#wl-bot", {
         sitekey: cfg.turnstile, theme: "dark", size: "flexible", appearance: "interaction-only", action: "android_waitlist",
         "refresh-expired": "auto", "refresh-timeout": "auto", retry: "auto",
-        // The check caught up after a press that had to wait: say so, so the empty form does not
-        // look as if it went through.
-        callback: () => { if (messages.form === PENDING) setMessage("form", READY); },
+        callback: () => {
+          if (mine !== gen) return;
+          bot = "live";
+          // The check caught up after a press that could not go through: say so, so the form
+          // does not keep asking for what is done, or look as if it went through.
+          if ([PENDING, ANSWER, CANT_CHECK].includes(messages.form)) setMessage("form", READY);
+        },
+        // Without this Turnstile throws into the page on every failure (Cloudflare's docs).
+        "error-callback": () => { if (mine === gen) bot = "error"; },
       });
-    }).catch(() => { /* no widget: the press says the browser could not be checked */ });
+    }).catch(() => { if (mine === gen) bot = "unavailable"; });
   }
   function currentToken() {
     if (widgetId === null || !window.turnstile) return null;
@@ -357,8 +374,8 @@ function start() {
   const challengeShowing = () => (document.getElementById("wl-bot")?.offsetHeight ?? 0) > 0;
   // A spent token cannot be used again: ask the same widget for a fresh one.
   function freshToken() {
-    if (widgetId === null) return renderBotCheck();
-    try { window.turnstile.reset(widgetId); } catch { renderBotCheck(); }
+    if (widgetId === null) return bot === "loading" ? undefined : renderBotCheck();
+    try { window.turnstile.reset(widgetId); bot = "live"; } catch { renderBotCheck(); }
   }
 
   async function submit() {
@@ -391,12 +408,21 @@ function start() {
       if (spent) freshToken();   // the token went with the request: the next try needs a new one
     };
 
-    const token = await waitForToken(() => ({ token: currentToken(), challenge: challengeShowing() }), 8000, live, 250);
+    const token = await waitForToken(() => {
+      const s = { token: currentToken(), challenge: challengeShowing(), failed: bot === "error" || bot === "unavailable" };
+      // A challenge to answer: say so now, not when the wait gives up.
+      if (s.challenge && !s.token && messages.form !== ANSWER_NOW) setMessage("form", ANSWER_NOW);
+      return s;
+    }, 8000, live, 250);
     if (!live()) return;
+    if (messages.form === ANSWER_NOW) setMessage("form", "");
     if (!token) {
-      if (widgetId === null) { renderBotCheck(); return fail("bot_check", null, "We couldn't check this browser. Try again, or try another browser.", false); }
-      if (challengeShowing()) return fail("bot_unanswered", null, "Answer the check above, then press Join Waitlist.", false);
-      return fail("bot_pending", null, PENDING, false);
+      if (bot === "error" || bot === "unavailable") {
+        freshToken();   // a fresh attempt (or a fresh load) for the next press
+        return fail("bot_check", null, CANT_CHECK, false);
+      }
+      if (challengeShowing()) return fail("bot_unanswered", null, ANSWER, false);
+      return fail("bot_pending", null, PENDING, false);   // still loading, or a slow check
     }
 
     const call = async (name, args) => {

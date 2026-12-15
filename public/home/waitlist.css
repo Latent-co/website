@@ -58,6 +58,7 @@ dialog.wl[open]::backdrop { animation: wl-fade .25s ease-out; }
   color: var(--paper); cursor: pointer; background: rgba(255,255,255,.07) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5' fill='none' stroke='%23F7F3EA' stroke-opacity='.6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 6px center / 14px; }
 .wl__cc:focus-visible { outline: 2px solid var(--accent); }
 .wl__err { margin: -8px 0 0; font-size: 13px; color: #F2A05A; }
+.wl__err.ok { color: rgba(247,243,234,.85); }   /* READY: the check caught up, nothing is wrong */
 .wl__hint { display: flex; gap: 8px; margin: -6px 0 0; font-size: 13px; line-height: 1.4; color: rgba(247,243,234,.62); }
 .wl__hint svg { flex: none; width: 14px; height: 14px; margin-top: 1px; color: var(--accent); }
 .wl__hint b { color: var(--paper); font-weight: 600; }

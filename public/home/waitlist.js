@@ -223,8 +223,8 @@ function start() {
   let widgetId = null;
   // Where the current form's bot check stands: "loading" (Cloudflare's script or the widget not
   // there yet), "live" (the widget is up; a token may or may not be in hand), "error" (the widget
-  // reported a failure; it retries itself, and may put up a challenge) or "unavailable" (the script
-  // or the widget could not load, or this browser is not supported).
+  // reported a failure and waits for this code to try again) or "unavailable" (the script or the
+  // widget could not load, or this browser is not supported).
   let bot = "loading";
   // The "Wrong email?" code from the last sign-up, while the form on screen is correcting it.
   let fixCode = null;
@@ -343,11 +343,12 @@ function start() {
     back.focus();
   }
 
-  /* Turnstile: one widget per form. It keeps itself current (it refreshes an expired token, puts
-     up a fresh challenge after one times out, and retries after an error, all on its own). At
-     the press this code asks the widget for its token; whether a challenge is on screen is
-     simply whether the widget is showing (interaction-only: it takes up space only while a
-     person has something to answer). A failure is invisible that way, so `bot` records it. */
+  /* Turnstile: one widget per form. It refreshes an expired token and puts up a fresh challenge
+     after one times out on its own. After an error it does nothing (retry: "never"): this code
+     owns that retry, one per press, so two retries never race and an error is never mistaken
+     for a challenge. At the press this code asks the widget for its token; whether a challenge
+     is on screen is whether the widget is showing (interaction-only: it takes up space only
+     while a person has something to answer). A failure is invisible that way, so `bot` records it. */
   function renderBotCheck() {
     const mine = gen;
     bot = "loading";
@@ -358,7 +359,7 @@ function start() {
       bot = "live";      // before render: its error-callback may report a failure at any time after
       widgetId = window.turnstile.render("#wl-bot", {
         sitekey: cfg.turnstile, theme: "dark", size: "flexible", appearance: "interaction-only", action: "android_waitlist",
-        "refresh-expired": "auto", "refresh-timeout": "auto", retry: "auto",
+        "refresh-expired": "auto", "refresh-timeout": "auto", retry: "never",
         callback: () => {
           if (mine !== gen) return;
           bot = "live";
@@ -417,14 +418,13 @@ function start() {
       if (spent) freshToken();   // the token went with the request: the next try needs a new one
     };
 
-    // An error with a challenge on screen is Turnstile recovering by itself, not a failure. One
-    // with nothing on screen gets one fresh attempt of this press's own; a second error ends it.
+    // An error, before the press or during it, gets one fresh attempt of this press's own; a
+    // second error ends the press.
     let retried = false;
-    const failedNow = () => bot === "unavailable" || (bot === "error" && !challengeShowing());
+    const failedNow = () => bot === "unavailable" || (bot === "error" && retried);
     const token = await waitForToken(() => {
-      const challenge = challengeShowing();
-      if (bot === "error" && !challenge && !retried) { retried = true; freshToken(); }
-      const s = { token: currentToken(), challenge, failed: failedNow() };
+      if (bot === "error" && !retried) { retried = true; freshToken(); }
+      const s = { token: currentToken(), challenge: bot === "live" && challengeShowing(), failed: failedNow() };
       // A challenge to answer: say so now, not when the wait gives up, and only while it shows.
       if (s.challenge && !s.token) { if (messages.form !== ANSWER_NOW) setMessage("form", ANSWER_NOW); }
       else if (messages.form === ANSWER_NOW) setMessage("form", "");
@@ -433,7 +433,7 @@ function start() {
     if (!live()) return;
     if (messages.form === ANSWER_NOW) setMessage("form", "");
     if (!token) {
-      if (failedNow()) {
+      if (bot === "error" || bot === "unavailable") {
         freshToken();   // a fresh attempt (or a fresh load) for the next press
         return fail("bot_check", null, CANT_CHECK, false);
       }

@@ -201,9 +201,12 @@
   setInterval(schedule, 350);
   let rw = innerWidth;
   addEventListener("resize", () => {
-    if (Math.abs(innerWidth - rw) > 60) { location.reload(); return; }
+    // Never while the Android waitlist pop-up is open: a rotated iPad would lose what was typed.
+    if (Math.abs(innerWidth - rw) > 60 && !document.querySelector("dialog.wl[open]")) { location.reload(); return; }
     measure(); render(motion ? lastP : 1);
   });
+  // ...and catch up once it closes, if the width changed while it was open (waitlist.js).
+  addEventListener("latent:waitlist-closed", () => { if (Math.abs(innerWidth - rw) > 60) location.reload(); });
 
   const nav = $("[data-nav]");
   if (hasGsap) ScrollTrigger.create({ trigger: ".hero", start: "bottom 64px", end: "max", onToggle: s => nav.classList.toggle("is-solid", s.isActive) });

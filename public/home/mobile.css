@@ -16,6 +16,8 @@
 .mh__copy h1 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: clamp(42px, 12.4vw, 56px); line-height: .98; letter-spacing: -.025em; text-shadow: 0 4px 40px rgba(0,0,0,.5); }
 .mh__sub { margin: 0; max-width: 30em; font-size: 16px; line-height: 1.5; color: rgba(247,243,234,.84); text-shadow: 0 2px 20px rgba(0,0,0,.6); }
 .mh__copy .btn { margin-top: 4px; }
+.m .cta-row { gap: 10px; }  /* the Android waitlist badge sits under the App Store one on phones */
+.mh__copy .cta-row { justify-content: flex-start; }
 .mh__center { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: var(--top) var(--pad) 40px; pointer-events: none; }
 .m .hero__cap { width: 100%; }
 .m .dict__word { font-size: 44px; }

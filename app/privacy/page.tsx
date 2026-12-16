@@ -159,10 +159,26 @@ export default function PrivacyPolicy() {
           provide.
         </p>
         <p>
+          If you join the waitlist for Latent on Android on our website, we
+          collect your email address and, if you choose to give it, your phone
+          number and its country. We send you an email confirming that you
+          joined (and once more if you sign up again a day or more later), and
+          we will email you when Latent for Android launches. Every email has a
+          link to unsubscribe. To stop the form being abused, we keep the
+          network address each sign-up came from for one day. When you open the
+          waitlist form, Cloudflare Turnstile checks that you are a person and
+          not a bot; to do that, Cloudflare receives information about your
+          browser and device, whether or not you go on to join.
+        </p>
+        <p>
           If you give us your phone number, we use it to send you a text with an
-          invite when a spot opens. Message and data rates may apply. Reply STOP
-          to any text to stop receiving them, or HELP for help. Giving us your
-          number is optional and is not needed to use Latent.
+          invite when a spot opens. If you give it to us when you join the
+          Android waitlist, we use it to send you one text when Latent for
+          Android launches, if our text-messaging provider can send texts to
+          your country. We record when you agreed to this and the wording you
+          agreed to. Message and data rates may apply. Reply STOP to any text
+          to stop receiving them, or HELP for help. Giving us your number is
+          optional and is not needed to use Latent.
         </p>
         <p>
           We do not sell your phone number, and we do not share it, or your
@@ -257,6 +273,10 @@ export default function PrivacyPolicy() {
           <li>
             Text you an invite when a spot opens, if you joined the waitlist with
             your phone number
+          </li>
+          <li>
+            Email you, and text you if you gave your number, when Latent for
+            Android launches, if you joined the Android waitlist
           </li>
           <li>Process subscriptions and payments</li>
           <li>
@@ -536,7 +556,12 @@ export default function PrivacyPolicy() {
           <li>Google Firebase: confirming a phone number you add</li>
           <li>
             A text-messaging provider: delivering access texts to people on the
-            waitlist
+            waitlist, and the Android launch text
+          </li>
+          <li>An email provider: sending waitlist emails</li>
+          <li>
+            Cloudflare: checking that Android waitlist sign-ups come from
+            people (Turnstile)
           </li>
           <li>
             Advertising partners, such as Google, Meta, AppLovin, or TikTok, if

@@ -128,10 +128,11 @@ export default function PrivacyPolicy() {
           within the Platform for analytics, security, and functionality.
         </p>
         <p>
-          We use PostHog for product analytics and Sentry for crash reports. We
-          send PostHog your birth year, never your full birthday. You can turn
-          off analytics in the app at Settings &gt; Privacy &gt; Share usage
-          data. Crash reports stay on so we can find and fix bugs.
+          We use PostHog for product analytics and diagnostic logs and Sentry for
+          crash reports. We send PostHog your birth year, never your full
+          birthday. You can turn off analytics in the app at Settings &gt;
+          Privacy &gt; Share usage data. Crash reports stay on so we can find
+          and fix bugs.
         </p>
 
         <h3>e. Advertising Information</h3>
@@ -545,7 +546,7 @@ export default function PrivacyPolicy() {
         <ul>
           <li>Supabase: accounts, sessions, friends, and messages</li>
           <li>Cloudflare: storage for session videos and photos</li>
-          <li>PostHog: product analytics</li>
+          <li>PostHog: product analytics and diagnostic logs</li>
           <li>Sentry: crash reports and app performance</li>
           <li>Apple and Google: sign-in and push notifications</li>
           <li>

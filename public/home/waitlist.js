@@ -36,9 +36,9 @@ export const CONSENT_TEXT = "By adding your number, you agree to one text from L
 // The bot check's lines. After a press that could not go through, the widget's own success
 // replaces PENDING, ANSWER or CANT_CHECK with READY, so the form never says to wait for what is
 // done; UNCHECKABLE stays, since nothing can pass there.
-const ANSWER_NOW = "Answer the check above to finish joining.";
+const ANSWER_NOW = "Answer the check to finish joining.";
 const PENDING = "Still checking this browser. Press Join Waitlist again in a moment.";
-const ANSWER = "Answer the check above, then press Join Waitlist.";
+const ANSWER = "Answer the check, then press Join Waitlist.";
 const CANT_CHECK = "We couldn't check this browser. Try again, or try another browser.";
 const UNCHECKABLE = "This browser can't be checked. Try another browser.";
 const READY = "Ready. Press Join Waitlist.";

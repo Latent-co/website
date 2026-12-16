@@ -64,4 +64,4 @@ no autocapture, no session replay, and no person profile for anonymous visitors.
 | `invite_page_name_failed` | `reason` (`http` with `status`; `timeout`, `no_answer` only if the page was never hidden while it waited) — the invite page's inviter lookup failed, so it showed "You're invited" without the name |
 
 `waitlist_session_id` is the waitlist row's `session_id`, so a visitor can be joined to their
-answers in the waitlist database without the email ever going to PostHog.
+answers in the waitlist database without the email ever going to PostHog. 

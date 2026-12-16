@@ -19,9 +19,7 @@
 const PROD = {
   url: "https://wdbggblonxvdbshlaprp.supabase.co",
   key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndkYmdnYmxvbnh2ZGJzaGxhcHJwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM1NTI4MzAsImV4cCI6MjA5OTEyODgzMH0.EjQWotZyvcr3Rt4-CnMhelOsiARmOV1yxL5soiwbRF4",
-  // Cloudflare Turnstile site key for trylatent.co. Empty until the widget is created at launch;
-  // while empty, the badges stay hidden in production.
-  turnstile: "",
+  turnstile: "0x4AAAAAAGxz4k0Z1HRmEVlB",
 };
 // `scripts/db` local stack, and Cloudflare's documented always-pass test key.
 const LOCAL = {

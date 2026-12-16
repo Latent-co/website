@@ -393,7 +393,7 @@ function start() {
     emailInput = el("input", { type: "email", name: "email", autocomplete: "email", inputmode: "email",
       enterkeyhint: "next", placeholder: "you@email.com", required: true, "aria-describedby": "wl-err" });
     emailInput.value = values.email ?? "";
-    phoneInput = el("input", { type: "tel", name: "phone", autocomplete: "tel", inputmode: "tel",
+    phoneInput = el("input", { id: "wl-phone", type: "tel", name: "phone", autocomplete: "tel", inputmode: "tel",
       enterkeyhint: "go", placeholder: "Optional", "aria-describedby": "wl-consent wl-err" });
     phoneInput.value = values.phone ?? "";
     consentLine = el("p", { class: "wl__consent", id: "wl-consent", text: CONSENT_TEXT, hidden: !phoneInput.value });
@@ -401,7 +401,7 @@ function start() {
     goButton = el("button", { class: "wl__go", type: "submit", text: "Join Waitlist" });
     const botBox = el("div", { class: "wl__bot", id: "wl-bot" });
     emailRow = el("label", { class: "wl__row" }, el("span", { text: "Email" }), emailInput);
-    phoneRow = el("label", { class: "wl__row" }, el("span", { text: "Phone" }), regionSelect, phoneInput);
+    phoneRow = el("div", { class: "wl__row" }, el("span", {}, el("label", { for: "wl-phone", text: "Phone" })), regionSelect, phoneInput);
     const form = el("form", { method: "post", novalidate: true },
       el("div", {},
         el("h2", { id: "wl-title", tabindex: "-1" }, document.createTextNode("Latent for Android,"), el("br"), el("em", { text: "January 2027." })),
@@ -501,14 +501,15 @@ function start() {
       return;
     }
     setMessage("email", ""); setMessage("phone", "");
-    goButton.disabled = true;
+    const controls = [emailInput, phoneInput, regionSelect, goButton];
+    for (const control of controls) control.disabled = true;
     goButton.replaceChildren(el("span", { class: "spin", "aria-hidden": "true" }), el("span", { text: "Joining…" }));
     const values = { email, phone: phoneTyped, region: regionSelect.value };
     const live = () => mine === gen && dialog.open;
     const bot = check;   // this form's check: the wait may read it once more after a close destroys it
     const fail = (reason, status, message, spent) => {
       track("android_waitlist_failed", { placement, reason, status: status ?? null });
-      goButton.disabled = false;
+      for (const control of controls) control.disabled = false;
       goButton.textContent = "Join Waitlist";
       setMessage("form", message);
       if (spent) bot.spent();   // the token went with the request: the next try needs a new one

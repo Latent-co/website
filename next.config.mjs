@@ -26,6 +26,8 @@ const nextConfig = {
     const phone = ".*(?:iPhone|iPod|Android.+Mobile|Windows Phone).*";
     return {
       beforeFiles: [
+        // Keep this notice readable without the app layout's analytics or JavaScript.
+        { source: "/privacy/android", destination: "/privacy/android.html" },
         { source: "/", has: [{ type: "query", key: "desktop", value: "(?:.*)" }], destination: "/home/index.html" },
         { source: "/", has: [{ type: "query", key: "mobile", value: "(?:.*)" }], destination: "/home/mobile.html" },
         { source: "/", has: [{ type: "header", key: "user-agent", value: phone }], destination: "/home/mobile.html" },
@@ -42,6 +44,15 @@ const nextConfig = {
 
   async headers() {
     return [
+      // Allow only the notice's inline stylesheet, including on the direct static URL.
+      ...["/privacy/android", "/privacy/android.html"].map(source => ({
+        source,
+        headers: [
+          { key: "Content-Security-Policy", value: "default-src 'none'; style-src 'sha256-5+94GrzfN8wAyCjEwHM/7LR9v0ju24Fz0DIjoK7ezp4='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+        ],
+      })),
       {
         source: "/.well-known/apple-app-site-association",
         headers: [{ key: "Content-Type", value: "application/json" }],

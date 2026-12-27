@@ -43,6 +43,12 @@ export default function PrivacyPolicy() {
           &ldquo;Platform&rdquo;).
         </p>
         <p>
+          The Android test version stores your sessions on your phone. See
+          the{" "}
+          <a href="/privacy/android">Latent for Android Privacy Policy</a> for
+          details about that version.
+        </p>
+        <p>
           Latent is operated by Weaive, Inc., doing business as Latent, 501
           Folsom St, Floor 1, San Francisco, CA 94105, United States. Weaive,
           Inc. is responsible for your personal information under this Privacy

@@ -48,6 +48,8 @@ const nextConfig = {
       ...["/privacy/android", "/privacy/android.html"].map(source => ({
         source,
         headers: [
+          // Cloudflare otherwise injects a beacon that the policy below blocks.
+          { key: "Cache-Control", value: "public, max-age=0, must-revalidate, no-transform" },
           { key: "Content-Security-Policy", value: "default-src 'none'; style-src 'sha256-5+94GrzfN8wAyCjEwHM/7LR9v0ju24Fz0DIjoK7ezp4='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" },
           { key: "Referrer-Policy", value: "no-referrer" },
           { key: "X-Content-Type-Options", value: "nosniff" },

@@ -26,6 +26,8 @@ const nextConfig = {
     const phone = ".*(?:iPhone|iPod|Android.+Mobile|Windows Phone).*";
     return {
       beforeFiles: [
+        // Keep this notice readable without the app layout's analytics or JavaScript.
+        { source: "/privacy/android", destination: "/privacy/android.html" },
         { source: "/", has: [{ type: "query", key: "desktop", value: "(?:.*)" }], destination: "/home/index.html" },
         { source: "/", has: [{ type: "query", key: "mobile", value: "(?:.*)" }], destination: "/home/mobile.html" },
         { source: "/", has: [{ type: "header", key: "user-agent", value: phone }], destination: "/home/mobile.html" },

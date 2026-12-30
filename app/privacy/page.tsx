@@ -31,7 +31,7 @@ export default function PrivacyPolicy() {
           Latent Privacy Policy
         </h1>
         <p className="mt-4 text-sm uppercase tracking-[0.14em] text-paper-faint">
-          Effective Date: December 15, 2026
+          Effective Date: December 30, 2026
         </p>
 
         <p>
@@ -321,6 +321,12 @@ export default function PrivacyPolicy() {
           <li>
             <strong>With your direction:</strong> When you choose to share content
             or make information publicly visible through Platform features.
+            When you share to Snapchat, we pass the photo or video you chose to
+            the Snapchat app.{" "}
+            <a href="https://www.snap.com/privacy/privacy-policy">
+              Snap&rsquo;s Privacy Policy
+            </a>
+            , incorporated here by reference, explains how Snap handles it.
           </li>
           <li>
             <strong>People who know you:</strong> Your name, username, and profile
